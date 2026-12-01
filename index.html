@@ -61,17 +61,17 @@ async function derive(us,pw){
   const base=await crypto.subtle.importKey('raw',enc.encode(us+'\n'+pw),'PBKDF2',false,['deriveKey']);
   const kek=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(e.s),iterations:META.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
   let raw;try{raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(e.i)},kek,b64(e.w));}catch(_){throw new Error('pw');}
-  return crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},true,['decrypt']);
+  return crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},true,['encrypt','decrypt']);
 }
 async function dec(buf){const u=new Uint8Array(buf);return crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(0,12)},KEY,u.subarray(12));}
 async function getBin(p){const r=await OF(p,{cache:'no-cache'});if(!r.ok)throw new Error('net');return r.arrayBuffer();}
 function loadCss(href){return new Promise((res,rej)=>{const l=document.createElement('link');l.rel='stylesheet';l.href=href;l.onload=res;l.onerror=res;document.head.appendChild(l);});}
 function loadJs(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.body.appendChild(s);});}
 
-async function boot(B){
+async function boot(B,local){
   // B = {data, files}
   document.getElementById('gate').remove();
-  const V=Date.now();await loadCss('app.css?v='+V);
+  const V=Date.now();await loadCss('app.css?v='+V);await loadCss('theme.css?v='+V);
   const bodyHtml=await (await OF('app-body.html?v='+V,{cache:'no-store'})).text();
   const wrap=document.createElement('div');wrap.innerHTML=bodyHtml;document.body.appendChild(wrap);
   const lb=document.createElement('button');lb.id='lockbtn';lb.textContent='Khoá';lb.onclick=()=>{try{sessionStorage.removeItem(SK)}catch(e){}location.reload();};document.body.appendChild(lb);
@@ -84,26 +84,45 @@ async function boot(B){
   window.claude={use:async k=>k==='downloads'?{save}:null};
   // file nguồn: /_blob/... -> file mã hoá f/*.bin
   window.fetch=async(u,o)=>{const s=typeof u==='string'?u:(u&&u.url)||'';const p=B.files[s];
-    if(!p)return OF(u,o);const plain=await dec(await getBin(p));
+    if(!p)return OF(u,o);const plain=await dec(LOCALF[s]?LOCALF[s].buffer.slice(LOCALF[s].byteOffset,LOCALF[s].byteOffset+LOCALF[s].byteLength):await getBin(p));
     return new Response(plain,{status:200,headers:{'Content-Type':'application/json'}});};
   await loadJs('app.js?v='+V);
+  // nút Cập nhật SIS (upload.js) dùng các hàm này
+  const encU8=async u=>{const iv=crypto.getRandomValues(new Uint8Array(12));const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},KEY,u));const o=new Uint8Array(12+c.length);o.set(iv);o.set(c,12);return o;};
+  window.WIR={B,local:!!local,remoteRev:REMOTE_REV,localFiles:LOCALF,user:(()=>{try{return sessionStorage.getItem('wir_u')||''}catch(e){return ''}})(),
+    enc:encU8,dec:async u=>new Uint8Array(await dec(u.buffer.slice(u.byteOffset,u.byteOffset+u.byteLength))),
+    saveLocal:v=>idb('put','local',v),
+    keepOnce:async()=>{try{if(!sessionStorage.getItem(SK)){sessionStorage.setItem(SK,u8b64(new Uint8Array(await crypto.subtle.exportKey('raw',KEY))));sessionStorage.setItem('wir_once','1');}}catch(e){}}};
+  try{await loadJs('wir-core.js?v='+V);await loadJs('upload.js?v='+V);}catch(e){console.error(e);}
 }
 
+/* Bản cập nhật SIS vừa upload được giữ trên máy (IndexedDB) tới khi bản trên web mới bằng hoặc hơn. */
+const IDB=()=>new Promise((res,rej)=>{const r=indexedDB.open('wir',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+async function idb(op,k,v){try{const db=await IDB();return await new Promise((res,rej)=>{const tx=db.transaction('kv',op==='get'?'readonly':'readwrite');const st=tx.objectStore('kv');const q=op==='get'?st.get(k):op==='del'?st.delete(k):st.put(v,k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}catch(e){return null;}}
 async function open(){
   const bin=await getBin('data.enc');
   let plain;try{plain=await dec(bin);}catch(e){throw new Error('pw');}
-  await boot(JSON.parse(new TextDecoder().decode(plain)));
+  let B=JSON.parse(new TextDecoder().decode(plain)),local=false;const rr0=(B.data.meta&&B.data.meta.rev)||0;
+  const L=await idb('get','local');
+  if(L&&L.rev){const rr=(B.data.meta&&B.data.meta.rev)||0;
+    if(L.rev>rr){try{B=JSON.parse(new TextDecoder().decode(await dec(L.data)));local=true;(L.srcs||[]).forEach(f=>{LOCALF[f.url]=f.bin;});}catch(e){await idb('del','local');}}
+    else await idb('del','local');}
+  REMOTE_REV=rr0;
+  await boot(B,local);
 }
+let REMOTE_REV=0;
+const LOCALF={};
 async function tryKept(){
   let raw=null;try{raw=sessionStorage.getItem(SK);}catch(e){}
   if(!raw)return false;
-  try{KEY=await crypto.subtle.importKey('raw',b64(raw),{name:'AES-GCM'},true,['decrypt']);await open();return true;}
+  try{KEY=await crypto.subtle.importKey('raw',b64(raw),{name:'AES-GCM'},true,['encrypt','decrypt']);await open();try{if(sessionStorage.getItem('wir_once')){sessionStorage.removeItem(SK);sessionStorage.removeItem('wir_once');}}catch(e){}return true;}
   catch(e){try{sessionStorage.removeItem(SK)}catch(_){}KEY=null;return false;}
 }
 const f=document.querySelector('#gate form'),err=document.getElementById('err'),go=document.getElementById('go');
 f.onsubmit=async ev=>{ev.preventDefault();err.textContent='';go.disabled=true;go.textContent='Đang mở…';
   const keep=document.getElementById('keep').checked;
   try{KEY=await derive(document.getElementById('us').value,document.getElementById('pw').value);
+    try{sessionStorage.setItem('wir_u',document.getElementById('us').value.trim().toLowerCase());}catch(e){}
     if(keep){try{sessionStorage.setItem(SK,u8b64(new Uint8Array(await crypto.subtle.exportKey('raw',KEY))));}catch(e){}}
     await open();
   }catch(e){KEY=null;try{sessionStorage.removeItem(SK)}catch(_){}err.textContent=e.message==='pw'?'Sai tài khoản hoặc mật khẩu.':'Không tải được dữ liệu, thử lại.';go.disabled=false;go.textContent='Mở khoá';}
