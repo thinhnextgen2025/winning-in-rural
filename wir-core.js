@@ -1,200 +1,212 @@
-/* wir-core.js · Lõi tính số cho nút "Cập nhật SIS export".
-   Dùng được cả trong trình duyệt (window.WIRCORE) và Node (để kiểm số).
-   - parseSIS(sheets): đọc file "Outlet Promotion Payment" (mỗi sheet = 1 group SIS).
-   - applySIS(data, groups, opt): thay dòng tracking/detail của các scheme có trong file, giữ nguyên scheme khác.
-   - rebuildNodes(data): tính lại toàn bộ cây số (scheme × ASM/SS/SR), đã kiểm khớp 100% với số cũ. */
-(function(root){
+/* wir-core.js · Lõi đọc và tính file "Outlet Promotion Payment" (Promotion Online export).
+   Chạy được cả trình duyệt (window.PromoCore) lẫn Node (module.exports).
+   Mỗi sheet = 1 scheme; khoá scheme = Group No (dòng "Group No:"), không phụ thuộc tên sheet.
+   Luật tính (anh Thịnh duyệt 07/12/2026):
+   - Sell-in: actual két ≥ estimate két → chi = estimate; còn lại 0. (Actual Cash của hệ thống là tỷ lệ, không phải số chi.)
+   - Sell-out: mỗi outlet chi = min(estimate, actual); tổng bị chặn ở trần allocation/budget nếu đọc được trong Objective.
+   - Display: đạt = actual két ≥ estimate két VÀ có ảnh đánh X ở đủ các tháng trong timing (mặc định 1 ảnh/tháng) → chi = estimate.
+   - Estimate két = 0 mà estimate chi > 0: coi là đạt khi actual ≥ 0, và báo issue để kiểm. */
+(function(){
 'use strict';
-const MEAS=['Đã đạt','Không đạt','Rất chậm','Đúng tiến độ','Chậm'];
-const POT=o=>o.tier==='Gold'||o.tier==='Platinum'||(o.tier==='Silver'&&(+o.vol3m||0)>=50);
-const KINDS=['Sell-in','Sell-out','Display'];
-const KINDS_GAP=['Sell-in','Sell-out','Display','Distribution'];
-const r1=x=>{const v=x*10,f=Math.floor(v),d=v-f;return (Math.abs(d-0.5)<1e-9?(f%2===0?f:f+1):Math.round(v))/10;}; // làm tròn kiểu Python (half-even) cho khớp số cũ
+const TYPES=['Sell-in','Sell-out','Display','Khác'];
+/* loại đã xác nhận với anh Thịnh; code mới thì đoán theo chữ, người upload sửa được */
+const DEFAULT_TYPE={'136235':'Sell-in','136572':'Sell-in','136568':'Display',
+ '137167':'Sell-in','137169':'Sell-in','137760':'Sell-in','137761':'Sell-in','136471':'Sell-in',
+ '137465':'Sell-out','137466':'Sell-out','137481':'Sell-out','137540':'Sell-out','136473':'Display'};
 
-/* Group SIS → scheme. Group lạ: người upload chọn, lưu vào data.sis_map (dùng chung cho mọi người). */
-const DEFAULT_MAP={
- '136471':{prog:'SIS_136471'},
- '136473':{prog:'SIS_136473'},
- '137167':{prog:'TIP48'},
- '137169':{prog:'TIP48'},
- '137481':{prog:'SIS_137481'},
- '137465':{prog:'SIS_137465',parent:'J:A4:Break SGL / grass beer default',cat:'A4',kind:'Sell-out',logic:'Sell-out',short:'Sell-out Bivina 1 két BIP + 2 lon'},
- '137466':{prog:'SIS_137466',parent:'J:A4:Break SGL / grass beer default',cat:'A4',kind:'Sell-out',logic:'Sell-out',short:'Sampling Bivina 5 chai + 1 lon'},
- '137540':{prog:'BIX_LY',parent:'J:A4:Break SGL / grass beer default',cat:'A4',kind:'Sell-out',logic:'Sell-out',short:'Mua 1 thùng BIX tặng 1 ly'}
-};
+const str=v=>v==null?'':String(v).trim();
+/* đọc 1 con số dạng chữ: "1,180" "1.000.000" "1.5" "1,5" "-3" */
+function num(t){t=str(t).replace(/\s/g,'');if(!t)return NaN;const neg=/^-/.test(t);t=t.replace(/^[-+]/,'');
+ let v;
+ if(/^\d{1,3}(\.\d{3})+$/.test(t))v=+t.replace(/\./g,'');           // 1.000.000
+ else if(/^\d{1,3}(,\d{3})+$/.test(t))v=+t.replace(/,/g,'');         // 1,180
+ else if(/^\d{1,3}(,\d{3})+\.\d+$/.test(t))v=+t.replace(/,/g,'');    // 1,180.5
+ else if(/^\d{1,3}(\.\d{3})+,\d+$/.test(t))v=+t.replace(/\./g,'').replace(',','.'); // 1.180,5
+ else if(/^\d+([.,]\d+)?$/.test(t))v=+t.replace(',','.');            // 12 · 1.5 · 1,5
+ else v=NaN;
+ return neg?-v:v;}
+/* số két trong chuỗi "20Bix + 5Tss" = tổng các số đứng trước mã SKU; ô số thì lấy nguyên */
+function qty(v){if(v==null||v==='')return 0;if(typeof v==='number')return v;const s=String(v);
+ if(!/[A-Za-z]/.test(s)){const n=num(s);return isNaN(n)?0:n;}
+ let t=0;s.replace(/(-?\d[\d.,]*)\s*[A-Za-z]/g,(m,n)=>{const x=num(n);if(!isNaN(x))t+=x;return m;});return t;}
+const p2=n=>String(n).padStart(2,'0');
+/* ngày ảnh → "yyyy-mm-dd hh:mm" theo giờ ghi trong file (giờ Việt Nam), không đổi múi giờ */
+function serialToISO(v){const d=new Date(Math.round((v-25569)*864e5));return d.getUTCFullYear()+'-'+p2(d.getUTCMonth()+1)+'-'+p2(d.getUTCDate())+' '+p2(d.getUTCHours())+':'+p2(d.getUTCMinutes());}
+function dateToISO(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+' '+p2(d.getHours())+':'+p2(d.getMinutes());} // Date từ cellDates = giờ địa phương như trong file
+function textDate(s){const m=/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:\s+(\d{1,2}):(\d{2}))?/.exec(str(s));if(!m)return null;let y=+m[3];if(y<100)y+=2000;
+ const iso=y+'-'+p2(+m[2])+'-'+p2(+m[1]);if(!validISO(iso))return null;return iso+' '+p2(+(m[4]||0))+':'+p2(+(m[5]||0));}
+function dmy(s){const m=/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/.exec(str(s));if(!m)return null;let y=+m[3];if(y<100)y+=2000;
+ const iso=y+'-'+p2(+m[2])+'-'+p2(+m[1]);return validISO(iso)?iso:null;}
+function validISO(iso){if(!iso)return false;const [y,m,d]=iso.split('-').map(Number);const t=new Date(Date.UTC(y,m-1,d));return t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d;}
+function months(a,b){const r=[];if(!a||!b)return r;let [y,m]=a.split('-').map(Number);const [y2,m2]=b.split('-').map(Number);
+ for(let i=0;i<60&&(y<y2||(y===y2&&m<=m2));i++){r.push(y+'-'+p2(m));m++;if(m>12){m=1;y++;}}return r;}
 
-/* ---------- Đọc file ---------- */
-const S=v=>v==null?'':String(v).trim();
-function qty(v){ // "0Bix + 1,180BXB" → 1180 ; số → số ; trống → null
- if(v==null||v==='')return null;
- if(typeof v==='number')return v;
- const s=String(v).trim();if(!s)return null;
- let t=0,hit=false;
- s.split('+').forEach(p=>{const m=p.trim().match(/^(-?[\d.,]+)/);if(m){const n=parseFloat(m[1].replace(/,/g,''));if(!isNaN(n)){t+=n;hit=true;}}});
- return hit?t:null;
-}
-function dmy(d,m,y){y=+y;if(y<100)y+=2000;return new Date(Date.UTC(y,+m-1,+d));}
-function parseTiming(s){const m=S(s).match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})\s*(?:to|-|–|đến)\s*(\d{1,2})\/(\d{1,2})\/(\d{2,4})/i);
- return m?{start:dmy(m[1],m[2],m[3]),end:dmy(m[4],m[5],m[6])}:null;}
-const fmtD=d=>String(d.getUTCDate()).padStart(2,'0')+'/'+String(d.getUTCMonth()+1).padStart(2,'0')+'/'+d.getUTCFullYear();
-
-function parseSheet(name,rows){
- const out={sheet:name,group:'',brand:'',timing:null,timingText:'',kind:'',objective:'',rows:[],errors:[],total:null};
- const lab=(r,re)=>{for(let i=0;i<Math.min(r.length,6);i++){if(re.test(S(r[i]))){for(let j=i+1;j<r.length;j++){if(S(r[j]))return r[j];}return '';}}return null;};
- let h=-1;
- for(let i=0;i<rows.length;i++){const r=rows[i]||[];
-  let v;
-  if((v=lab(r,/^Group No/i))!=null)out.group=S(v).replace(/\.0$/,'');
-  else if((v=lab(r,/^Brand/i))!=null)out.brand=S(v);
-  else if((v=lab(r,/^Timing/i))!=null){out.timingText=S(v);out.timing=parseTiming(v);}
-  else if((v=lab(r,/^Promotion kind/i))!=null)out.kind=S(v);
-  else if((v=lab(r,/^Objective/i))!=null)out.objective=S(v);
-  if(r.some(c=>S(c)==='S/No')){h=i;break;}
+/* ---------- đọc 1 sheet ---------- */
+/* rows: mảng 2 chiều (sheet_to_json header:1, raw:true); merges: ws['!merges'] (tuỳ chọn, toạ độ tính từ ô đầu của rows) */
+function parseSheet(name,rows,fileName,merges){
+ const R=rows||[];const info={};const LAB={'group no':'group','brand - sku item':'brand','timing':'timing','promotion kind / ratio':'kind','objective':'objective'};
+ let hdr=-1;
+ for(let i=0;i<Math.min(R.length,40);i++){const r=R[i]||[];
+  for(let j=0;j<r.length;j++){const t=str(r[j]).replace(/:$/,'').trim().toLowerCase();
+   if(LAB[t]&&info[LAB[t]]==null){let v=null;for(let k=j+1;k<r.length;k++){if(r[k]!=null&&str(r[k])!==''){v=r[k];break;}}info[LAB[t]]=str(v);}
+   if(t==='s/no'&&hdr<0)hdr=i;}
  }
- if(!out.group)out.group=S(name);
- if(h<0){out.errors.push('Không thấy dòng tiêu đề (S/No)');return out;}
- const H=(rows[h+1]||[]).map(S);
- const idx=(lbl,k=0)=>{let c=-1;for(let i=0;i<H.length;i++){if(H[i]===lbl){if(k===0)return i;k--;}}return c;};
- const C={id:idx('ID'),name:idx('Name'),addr:idx('Address'),req:idx('Req. ID'),dist:idx('Distributor'),
-  est:idx('Total Sales',0),estc:idx('Cash',0),act:idx('Total Sales',1),actc:idx('Cash',1),grat:idx('Gratis Req.'),pdoc:idx('Payment Doc.'),pdate:idx('Payment Date')};
- const miss=['id','est','act'].filter(k=>C[k]<0);
- if(miss.length){out.errors.push('Thiếu cột: '+miss.join(', '));return out;}
- for(let i=h+2;i<rows.length;i++){const r=rows[i]||[];
-  if(S(r[C.dist])==='Total'||S(r[C.dist-1])==='Total'||r.some(c=>S(c)==='Total')){out.total={est:S(r[C.est]),estc:r[C.estc],act:S(r[C.act]),actc:r[C.actc]};break;}
-  const id=S(r[C.id]).replace(/\.0$/,'');if(!/^\d{5,}$/.test(id))continue;
-  out.rows.push({oid:id,name:S(r[C.name]),dist:S(r[C.dist]),estT:S(r[C.est]),target:qty(r[C.est]),actT:S(r[C.act]),actual:qty(r[C.act]),
-   cash:typeof r[C.actc]==='number'?r[C.actc]:null,estCash:typeof r[C.estc]==='number'?r[C.estc]:null,grat:C.grat>=0?S(r[C.grat]):'',pdoc:C.pdoc>=0?S(r[C.pdoc]):''});
+ const g=str(info.group).replace(/\.0+$/,'');
+ const sc={code:g||str(name),sheet:str(name),file:fileName||'',brand:info.brand||'',timingText:info.timing||'',kind:info.kind||'',objective:info.objective||'',errors:[],outlets:[]};
+ // số lẻ ngay sau Objective (ví dụ dòng 9 có số đã chốt)
+ if(hdr>0){for(let i=0;i<hdr;i++){const r=R[i]||[];if(r.some(c=>/^objective/i.test(str(c))))
+  for(let k=i+1;k<hdr;k++){const v=(R[k]||[]).filter(c=>c!=null&&str(c)!=='');if(v.length===1&&typeof v[0]==='number'){sc.note9=v[0];break;}}}}
+ const tm=/(\S+)\s+to\s+(\S+)/i.exec(sc.timingText);const t1=/^\s*(\S+)/.exec(sc.timingText);
+ sc.t0=tm?dmy(tm[1]):t1?dmy(t1[1]):null;sc.t1=tm?dmy(tm[2]):null;
+ const S=/(?:^|[^A-Z0-9])S(\d{2})(?![0-9])/i.exec(sc.kind)||/(?:^|[^A-Z0-9])S(\d{2})(?![0-9])/i.exec(fileName||'');sc.S=S?'S'+S[1]:'?';
+ if(hdr<0){sc.errors.push('Không thấy dòng tiêu đề S/No');return sc;}
+ const top=R[hdr]||[],sub=R[hdr+1]||[];const W=Math.max(top.length,sub.length);
+ // khoảng cột của nhóm Estimate / Actual: theo merge nếu có, không thì từ chữ nhóm tới chữ nhóm kế tiếp ở dòng tiêu đề
+ const grp={};const starts=[];for(let j=0;j<W;j++){if(str(top[j]))starts.push(j);}
+ ['estimate','actual'].forEach(k=>{const j=starts.find(x=>str(top[x]).toLowerCase()===k);if(j==null)return;
+  let e=null;(merges||[]).forEach(m=>{if(m.s.r===hdr&&m.s.c===j)e=m.e.c;});
+  if(e==null){const nx=starts.find(x=>x>j);e=nx!=null?nx-1:W-1;}grp[k]=[j,e];});
+ const inG=(k,j)=>grp[k]&&j>=grp[k][0]&&j<=grp[k][1];
+ const C={};
+ for(let j=0;j<W;j++){let t=str(sub[j]);if(!t)t=str(top[j]);if(!t)continue;const l=t.toLowerCase();
+  let k=null;
+  if(l==='id')k='id';else if(l==='name')k='name';else if(l==='address')k='addr';else if(l==='req. id')k='req';else if(l==='distributor')k='dist';
+  else if(l==='total sales'||l==='cash'||l==='beer gratis'){const side=inG('actual',j)?'a':inG('estimate',j)?'e':null;
+   if(side)k=side+(l==='total sales'?'S':'G');if(k&&k.endsWith('G'))C[k+'name']=C[k+'name']||l;}
+  else if(l==='gratis req.')k='gr';else if(l==='ok')k='ok';else if(l==='note')k='note';else if(l==='payment doc.')k='pdoc';else if(l==='payment date')k='pdate';else if(l==='s/no')k='sno';
+  if(k&&C[k]==null)C[k]=j;}
+ ['id','eS','eG','aS','aG'].forEach(k=>{if(C[k]==null)sc.errors.push('Thiếu cột '+({id:'ID',eS:'Estimate Total Sales',eG:'Estimate Cash/Gratis',aS:'Actual Total Sales',aG:'Actual Cash/Gratis'})[k]);});
+ if(sc.errors.length)return sc;
+ sc.gCol=C.eGname||'';sc.photoForm=C.ok!=null;
+ let cur=null;
+ for(let i=hdr+2;i<R.length;i++){const r=R[i]||[];
+  const id=r[C.id];const sno=C.sno!=null?r[C.sno]:null;
+  if(str(sno).toLowerCase()==='total'||(r.slice(0,4).some(c=>str(c).toLowerCase()==='total')))break;
+  const isId=(typeof id==='number'&&id>1e6)||/^\d{7,}$/.test(str(id));
+  if(isId){cur={oid:String(typeof id==='number'?Math.round(id):str(id)),name:str(r[C.name]),addr:str(r[C.addr]),req:C.req!=null?str(r[C.req]):'',dist:str(r[C.dist]),
+    eS:str(r[C.eS]),eQ:qty(r[C.eS]),eG:qty(r[C.eG]),eGs:typeof r[C.eG]==='string'?str(r[C.eG]):'',aS:str(r[C.aS]),aQ:qty(r[C.aS]),aG:qty(r[C.aG]),
+    gr:r[C.gr]==null?null:r[C.gr],ok:C.ok!=null?str(r[C.ok]):'',note:C.note!=null?str(r[C.note]):'',pdoc:C.pdoc!=null?str(r[C.pdoc]):'',pdate:C.pdate!=null?str(r[C.pdate]):'',ph:[]};
+   sc.outlets.push(cur);continue;}
+  if(!cur)continue;
+  // dòng ảnh: có ô ngày (số serial Excel, Date của cellDates, hoặc chữ dd/mm/yyyy hh:mm)
+  let iso=null;for(let j=0;j<r.length;j++){const v=r[j];
+   if(v instanceof Date&&!isNaN(v)){iso=dateToISO(v);break;}
+   if(typeof v==='number'&&v>40000&&v<80000){iso=serialToISO(v);break;}
+   if(typeof v==='string'){const t=textDate(v);if(t){iso=t;break;}}}
+  if(iso){const okv=C.ok!=null?str(r[C.ok]):r.some(c=>str(c).toUpperCase()==='X')?'X':'';
+   cur.ph.push({t:iso,x:okv.toUpperCase()==='X'?1:0});}
  }
- return out;
+ if(!sc.photoForm&&sc.outlets.some(o=>o.ph.length))sc.photoForm=true;
+ return sc;
 }
-function parseSIS(sheets){return sheets.map(s=>parseSheet(s.name,s.rows)).filter(g=>g.rows.length||g.errors.length);}
+/* giữ mọi sheet có dạng Outlet Promotion Payment (kể cả 0 outlet) để số cũ không còn sót */
+function parseWorkbook(sheets,fileName){return sheets.map(s=>parseSheet(s.name,s.rows,fileName,s.merges)).filter(s=>!s.errors.length||s.kind||s.timingText);}
 
-/* ---------- Tính trạng thái 1 dòng ---------- */
-function timePct(tm,asOf){if(!tm)return null;const T=tm.end-tm.start+864e5;const e=Math.min(Math.max(asOf-tm.start+864e5,0),T);return Math.round(100*e/T);}
-function daysLeft(tm,asOf){return tm?Math.max(0,Math.round((tm.end-asOf)/864e5)):0;}
-function evalRow(target,actual,tp,left){
- const a=actual==null?0:actual;
- if(!(target>0))return {pct:null,gap:null,status:actual==null?'Chưa có số':'Không có target',need_day:null};
- const pct=r1(100*a/target),gap=Math.max(0,target-a);
- if(a>=target)return {pct,gap:0,status:'Đã đạt',need_day:null};
- if(tp!=null&&tp>=100)return {pct,gap,status:'Không đạt',need_day:null};
- const rt=tp>0?pct/tp:0;const st=tp==null?'Rất chậm':rt>=0.9?'Đúng tiến độ':rt>=0.6?'Chậm':'Rất chậm'; // cùng ngưỡng web đang ghi: ≥90% đúng tiến độ, 60–89% chậm, <60% rất chậm
- return {pct,gap,status:st,need_day:left>0?r1(gap/left):null};
-}
+/* ---------- phân loại ---------- */
+function guessType(sc){const t=(sc.kind+' '+sc.objective).toLowerCase();
+ if(/trưng bày|chụp hình|display/.test(t)||sc.photoForm)return 'Display';
+ if(/chỉ tiêu doanh số|target|chiller/.test(t))return 'Sell-in';
+ if(/uống|tặng\s*\d*\s*(lon|ly|chai)|sampling|\btme\b|sell.?out/.test(t))return 'Sell-out';
+ return 'Khác';}
+function typeOf(sc,map){const m=(map&&map[sc.code])||DEFAULT_TYPE[sc.code];return m&&TYPES.includes(m)?m:guessType(sc);}
+function unitOf(sc,type){const t=(sc.kind+' '+sc.objective).toLowerCase();
+ const mx=Math.max(0,...sc.outlets.map(o=>o.eG));
+ if(mx>=1000||(sc.gCol==='cash'&&type==='Display'&&mx>=1000))return 'đ';
+ if(type==='Display'){const m=/-?[\d.,]+\s*([A-Za-z]+)/.exec((sc.outlets.find(o=>/[A-Za-z]/.test(o.eGs||''))||{}).eGs||'');return 'thùng'+(m?' '+m[1].toUpperCase():'');}
+ if(/chiller/.test(t))return 'chiller';if(/\bly\b/.test(t))return 'ly';return 'suất';}
+/* trần budget/allocation trong Objective. "Budget 2M: 216,074,176" → 216.074.176 (lấy số lớn có ngăn nghìn sau chữ budget) */
+function budgetOf(obj){const o=str(obj);const r={};
+ const bi=o.search(/budget/i);
+ if(bi>=0){const seg=o.slice(bi).split(/;|\n/)[0];const ns=(seg.match(/\d{1,3}(?:[.,]\d{3})+|\d{4,}/g)||[]).map(x=>+x.replace(/[.,]/g,''));if(ns.length)r.money=Math.max(...ns);}
+ let m=/(\d[\d.,]*)\s*pax(?!\s*\/)/i.exec(o);if(m)r.pax=num(m[1]);
+ else{m=/(\d[\d.,]*)\s*ly\b/i.exec(o);if(m)r.pax=num(m[1]);
+  else{m=/allocat\w*\s*:?\s*(\d[\d.,]*)\s*(?:$|[;,.])/i.exec(o);if(m)r.pax=num(m[1]);}}
+ m=/(\d[\d.,]*)\s*outlet/i.exec(o);if(m)r.outlet=num(m[1]);
+ return r;}
 
-/* ---------- Áp file vào dữ liệu ---------- */
-function applySIS(data,groups,opt){
- opt=opt||{};const asOf=opt.asOf||new Date();const map=Object.assign({},DEFAULT_MAP,data.sis_map||{},opt.map||{});
- const O=new Map(data.outlets.map(o=>[o.oid,o]));
- const PR=new Map(data.programs.map(p=>[p.id,p]));
- const byProg=new Map();const report=[];const unknown=[];
- groups.forEach(g=>{const m=map[g.group];if(!m||!m.prog){unknown.push(g.group);return;}
-  if(!byProg.has(m.prog))byProg.set(m.prog,{m,groups:[]});byProg.get(m.prog).groups.push(g);});
- if(unknown.length&&!opt.allowUnknown)return {error:'unknown',unknown};
- const nodesByKey=new Map(data.nodes.filter(n=>n.scope_type==='Toàn S27').map(n=>[n.node,n]));
- const changed=new Set();
- byProg.forEach(({m,groups:G},pid)=>{
-  let p=PR.get(pid);
-  const parent=m.parent||(nodesByKey.get('S:'+pid)||{}).parent;
-  const pnode=nodesByKey.get(parent);
-  const actv=pnode&&parent.startsWith('J:')?parent.split(':').slice(2).join(':'):(p&&p.activity)||'';
-  if(!p){p={id:pid,name:G[0].kind||pid,project:'Winning Rural',logic:m.logic||'Sell-out',skus:'',period:'',status:'Đang chạy',mechanic:G[0].kind,outlets:0,n_result:0,n_pass:0,pass_pct:null,cash_vnd:null,budget_use_pct:null,cost_per_case:null,sources:'',cat:m.cat||'',activity:actv,grp:'Trade BAU (MK1/S27)',mk1:true,active:true,has_target:true,short:m.short||G[0].kind,kind:m.kind||'Sell-out',codes:[]};
-   data.programs.push(p);PR.set(pid,p);}
-  if(m.parent){p.cat=m.cat||p.cat;p.activity=actv;p.project='Winning Rural';p.kind=m.kind||p.kind;if(m.logic&&(!p.logic||p.logic==='—'))p.logic=m.logic;p.has_target=true;p.active=true;if(m.short&&(!p.short||p.short===p.name))p.short=m.short;}
-  // thời gian chương trình = gộp các group
-  const tms=G.map(g=>g.timing).filter(Boolean);
-  const tm=tms.length?{start:new Date(Math.min(...tms.map(t=>+t.start))),end:new Date(Math.max(...tms.map(t=>+t.end)))}:null;
-  if(tm){p.period=fmtD(tm.start).slice(0,5)+'–'+fmtD(tm.end);p.status=tm.end<asOf-864e5?'Đã kết thúc':'Đang chạy';p.end_m=tm.end.getUTCMonth()+1;}
-  p.codes=p.codes||[];G.forEach(g=>{if(!p.codes.some(c=>String(c.code)===g.group))p.codes.push({code:g.group,name:g.kind,time:g.timingText,desc:g.kind+(g.objective?' · Objective: '+g.objective:''),src:'SIS export (upload)'});});
-  // gộp theo outlet (TIP48 = 2 group)
-  const per=new Map();
-  G.forEach(g=>{const tp=timePct(g.timing,asOf),left=daysLeft(g.timing,asOf);
-   g.rows.forEach(r=>{if(!per.has(r.oid))per.set(r.oid,[]);per.get(r.oid).push(Object.assign({tp,left,grp:g.group,ev:evalRow(r.target,r.actual,tp,left)},r));});});
-  const old=data.tracking.filter(t=>t.prog===pid);
-  const rows=[],det=[];let miss=0;
-  per.forEach((L,oid)=>{const o=O.get(oid);if(!o){miss++;return;}
-   const tgt=L.reduce((s,x)=>s+(x.target||0),0);const hasA=L.some(x=>x.actual!=null);const act=hasA?L.reduce((s,x)=>s+(x.actual||0),0):null;
-   const tp=Math.max(...L.map(x=>x.tp==null?-1:x.tp));const left=Math.max(...L.map(x=>x.left));
-   let ev=evalRow(tgt,act,tp<0?null:tp,left);
-   if(L.length>1){const T=L.filter(x=>x.target>0); // nhiều group (vd TIP48 = 4K + 8K): đạt khi đạt mọi group có target; chưa đạt thì lấy trạng thái tệ nhất
-    if(T.length&&T.every(x=>x.ev.status==='Đã đạt'))ev=Object.assign({},ev,{status:'Đã đạt',gap:0,need_day:null});
-    else if(T.length){const RK=['Đúng tiến độ','Chậm','Rất chậm','Không đạt'];const w=T.filter(x=>x.ev.status!=='Đã đạt').map(x=>x.ev.status).sort((a,b)=>RK.indexOf(b)-RK.indexOf(a))[0];
-     const gp=T.reduce((s,x)=>s+(x.ev.gap||0),0);ev=Object.assign({},ev,{status:w,gap:gp,need_day:w!=='Không đạt'&&left>0?r1(gp/left):null});}}
-   const cs=L.filter(x=>x.cash!=null);const cash=cs.length?cs.reduce((s,x)=>s+x.cash,0):null;
-   rows.push({oid,outlet:o.outlet,sr:o.sr,ss:o.ss,tier:o.tier,prog:pid,prog_name:p.short||p.name,cat:p.cat||'',project:p.project||'Winning Rural',
-    target:tgt,actual:act,pct:ev.pct,gap:ev.gap,time_pct:tp<0?null:tp,need_day:ev.need_day,status:ev.status,cash:(p.id==='TIP48'||cs.some(x=>x.estCash>1000))?cash:null,
-    activity:p.activity||'',mk1:p.mk1!==false,active:true,asm:o.asm,
-    sis:L.map(x=>x.grp+': '+(x.actT||'–')).join(' | ')});
-   det.push({oid,prog:pid,prog_name:p.name,logic:p.logic,outlet:o.outlet,sr:o.sr,ss:o.ss,target:tgt,actual:act,
-    result:ev.status==='Đã đạt'?'Đạt':MEAS.includes(ev.status)?'Không đạt':'',asm:o.asm});
-  });
-  data.tracking=data.tracking.filter(t=>t.prog!==pid).concat(rows);
-  data.detail=data.detail.filter(t=>t.prog!==pid).concat(det);
-  const meas=rows.filter(r=>MEAS.includes(r.status));const pass=rows.filter(r=>r.status==='Đã đạt');
-  const cashSum=rows.reduce((s,r)=>s+(r.cash||0),0);
-  const before={outlets:old.length,pass:old.filter(t=>t.status==='Đã đạt').length};
-  p.outlets=rows.length;p.n_result=meas.length;p.n_pass=pass.length;p.pass_pct=meas.length?r1(100*pass.length/meas.length):null;p.cash_vnd=cashSum?cashSum:null;
-  changed.add(pid);
-  // node cây: đưa scheme vào hạng mục
-  if(parent){const k='S:'+pid;data.nodes.forEach(n=>{if(n.node===k){n.parent=parent;n.level=(nodesByKey.get(parent)||{level:3}).level+1;n.name=p.short||p.name;}});
-   if(!nodesByKey.has(k)){const pl=nodesByKey.get(parent)||{level:3};const proto={node:k,level:pl.level+1,name:p.short||p.name,parent};
-    // chèn ngay sau anh em cuối cùng cùng parent (giữ thứ tự cây)
-    const scopes=data.nodes.filter(n=>n.node==='ROOT');scopes.forEach(sc=>data.nodes.push(Object.assign({},proto,{scope_type:sc.scope_type,scope:sc.scope})));nodesByKey.set(k,proto);}}
-  report.push({prog:pid,name:p.short||p.name,groups:G.map(g=>g.group),outlets:rows.length,miss,pass:pass.length,meas:meas.length,cash:cashSum||null,before,period:p.period});
+/* ---------- tính 1 scheme ---------- */
+function compute(sc,map,asOfDefault){
+ const type=typeOf(sc,map);const asOf=sc.asOf||asOfDefault||'';
+ const span=months(sc.t0,sc.t1);const asM=asOf.slice(0,7);
+ const past=span.filter(m=>m<asM);const ended=!!(sc.t1&&asOf&&sc.t1<asOf);
+ const unit=unitOf(sc,type);
+ const O=sc.outlets.map(o=>{const r=Object.assign({},o);
+  r.e0=o.eQ===0&&o.eG>0;                    // estimate két = 0 mà vẫn có estimate chi
+  r.met=r.e0?o.aQ>=0:(o.eQ>0&&o.aQ>=o.eQ);
+  if(type==='Sell-in'){r.pay=r.met?o.eG:0;r.st=r.met?'Đạt':o.aQ>0?'Chưa đạt':'Chưa bán';}
+  else if(type==='Sell-out'){r.pay=Math.max(0,Math.min(o.eG,o.aG));r.met=o.eG>0&&o.aG>=o.eG;r.st=r.met?'Đủ estimate':r.pay>0?'Có chi một phần':o.aQ>0?'Bán chưa đủ 1 suất':'Chưa bán';}
+  else if(type==='Display'){
+   const xm=[...new Set(o.ph.filter(p=>p.x).map(p=>p.t.slice(0,7)))];
+   const pm=xm.filter(m=>span.includes(m)).sort();      // chỉ tháng nằm trong timing, mỗi tháng tính 1
+   r.phM=pm;r.phMN=pm.length;r.phN=o.ph.length;r.phX=o.ph.filter(p=>p.x).length;r.phOut=xm.length-pm.length;r.phNeed=span.length;
+   r.phFull=span.length>0&&span.every(m=>pm.includes(m));r.phPast=past.every(m=>pm.includes(m));
+   r.okAll=r.met&&r.phFull;r.onTrack=r.met&&r.phPast;r.pay=r.okAll?o.eG:0;
+   r.st=r.okAll?'Đạt':!r.met?(o.aQ>0?'Chưa đủ két':'Chưa bán'):r.phPast?'Đúng tiến độ':'Thiếu ảnh';}
+  else{r.pay=0;r.st=o.aQ>0?'Có bán':'Chưa bán';}
+  r.sys=o.aG;return r;});
+ const sum=k=>O.reduce((a,o)=>a+(+o[k]||0),0);
+ const nOk=type==='Display'?O.filter(o=>o.okAll).length:O.filter(o=>o.met).length;
+ const budget=budgetOf(sc.objective);
+ const res={code:sc.code,sheet:sc.sheet,S:sc.S,type,unit,file:sc.file,asOf,brand:sc.brand,timingText:sc.timingText,t0:sc.t0,t1:sc.t1,kind:sc.kind,objective:sc.objective,note9:sc.note9,
+  span,past,ended,budget,outlets:O,
+  n:O.length,nSold:O.filter(o=>o.aQ>0).length,nOk,pay:sum('pay'),est:sum('eG'),sys:sum('sys'),
+  eQ:sum('eQ'),aQ:sum('aQ')};
+ // sell-out: tổng chi chặn ở trần allocation (đơn vị quà) hoặc budget (đ)
+ res.payRaw=res.pay;
+ if(type==='Sell-out'){const cap=unit==='đ'?budget.money:budget.pax;if(cap!=null&&!isNaN(cap)&&res.pay>cap){res.pay=cap;res.capped=cap;}}
+ if(type==='Display'){res.nVol=O.filter(o=>o.met).length;res.nTrack=O.filter(o=>o.onTrack).length;res.payTrack=O.filter(o=>o.onTrack).reduce((a,o)=>a+o.eG,0);res.phNeed=span.length;}
+ res.pct=res.n?res.nOk/res.n:0;
+ if(sc.t0&&sc.t1&&asOf){const a=Date.parse(sc.t0),b=Date.parse(sc.t1)+864e5,c=Date.parse(asOf)+864e5;res.tPct=Math.max(0,Math.min(1,(c-a)/(b-a)));res.daysLeft=Math.round((b-c)/864e5);}
+ return res;}
+
+/* ---------- lỗi / thiếu dữ liệu ---------- */
+function dateTokens(s){const r=[];String(s||'').replace(/(\d{1,2})\/(\d{1,2})(?:\/(\d{1,4}))?/g,(m,d,mo,y)=>{r.push({d:+d,m:+mo,y:y?(+y<100?2000+ +y:+y):null,raw:m});return m;});return r;}
+function issues(list){
+ const I=[];const add=(cat,sc,msg,outlets)=>I.push({cat,code:sc.code,S:sc.S,type:sc.type,msg,outlets:outlets||[]});
+ (list||[]).forEach(sc=>{const O=sc.outlets||[];
+  const ob=str(sc.objective);
+  if(!ob||ob.length<=2)add('Objective trống',sc,'Objective chỉ ghi "'+ob+'" · không biết budget/allocation');
+  if(!sc.t0||!sc.t1)add('Ngày trong tên sai',sc,'Timing trên hệ thống thiếu hoặc không đọc được: "'+(sc.timingText||'')+'"');
+  const nd=O.filter(o=>!o.dist);if(nd.length)add('Outlet trống NPP',sc,nd.length+' outlet không có Distributor',nd);
+  const e0=O.filter(o=>o.e0);if(e0.length)add('Estimate két = 0',sc,e0.length+' outlet có estimate chi nhưng estimate két = 0 · đang tính là đạt',e0);
+  // ngày trong tên scheme
+  const par=/\(([^()]*\d{1,2}\/\d{1,2}[^()]*)\)/.exec(sc.kind||'');
+  if(par&&sc.t0){const tk=dateTokens(par[1]);const all=dateTokens(sc.kind);
+   const bad=tk.filter(t=>{const y=t.y||+sc.t0.slice(0,4);const iso=y+'-'+p2(t.m)+'-'+p2(t.d);return t.m>=1&&t.m<=12&&t.d>=1&&!validISO(iso);});
+   if(bad.length)add('Ngày trong tên sai',sc,'Tên ghi "'+bad.map(b=>b.raw).join(', ')+'" · ngày không có thật (hệ thống: '+sc.timingText+')');
+   if(tk.length>=2){const s0=tk[0];const sd=+sc.t0.slice(8,10),sm=+sc.t0.slice(5,7);
+    if(s0.m>=1&&s0.m<=12&&(s0.d!==sd||s0.m!==sm))add('Ngày trong tên sai',sc,'Tên ghi bắt đầu '+s0.raw+' · hệ thống bắt đầu '+String(sc.timingText).split(/\s+to\s+/i)[0]);
+    if(sc.t1){const ed=+sc.t1.slice(8,10),em=+sc.t1.slice(5,7);const anyEnd=all.some(t=>t.d===ed&&t.m===em);
+     if(!anyEnd&&!bad.length)add('Ngày trong tên sai',sc,'Tên ghi kết thúc '+tk[tk.length-1].raw+' · hệ thống kết thúc '+(String(sc.timingText).split(/\s+to\s+/i)[1]||'–'));}}
+  }
+  if(sc.type==='Display'){
+   const miss=O.filter(o=>o.met&&!o.phPast);if(miss.length)add('Display thiếu ảnh',sc,miss.length+' outlet đủ két nhưng thiếu ảnh tháng đã qua',miss);
+   const nox=O.filter(o=>o.phN>o.phX);if(nox.length)add('Ảnh chưa được duyệt',sc,nox.length+' outlet có ảnh chưa đánh X ở cột OK',nox);
+   const out=O.filter(o=>o.phOut>0);if(out.length)add('Ảnh chưa được duyệt',sc,out.length+' outlet có ảnh X nằm ngoài timing (không tính)',out);}
+  if(sc.type==='Sell-out'){const ov=O.filter(o=>o.sys>o.eG);if(ov.length)add('Sell-out vượt estimate',sc,ov.length+' outlet hệ thống tính vượt estimate · chỉ chi bằng estimate',ov);}
+  if(sc.capped!=null)add('Vượt budget',sc,'Tổng chi theo outlet '+(sc.unit==='đ'?sc.payRaw.toLocaleString('vi-VN')+' đ':sc.payRaw+' '+sc.unit)+' vượt trần '+(sc.unit==='đ'?sc.capped.toLocaleString('vi-VN')+' đ':sc.capped+' '+sc.unit)+' · đã chặn ở trần');
+  else{if(sc.unit!=='đ'&&sc.budget&&sc.budget.pax&&sc.pay>sc.budget.pax)add('Vượt budget',sc,'Chi '+sc.pay+' '+sc.unit+' > allocation '+sc.budget.pax);
+   if(sc.unit==='đ'&&sc.budget&&sc.budget.money&&sc.pay>sc.budget.money)add('Vượt budget',sc,'Chi '+sc.pay.toLocaleString('vi-VN')+' đ > budget '+sc.budget.money.toLocaleString('vi-VN')+' đ');}
+  const np=O.filter(o=>o.pay>0&&!o.pdoc);if(sc.ended&&np.length)add('Chưa có chứng từ chi',sc,'Đã kết thúc · '+np.length+' outlet đủ điều kiện chi nhưng chưa có Payment Doc.',np);
+  const pk=sc.type==='Display'?(sc.nTrack||0)/(sc.n||1):sc.pct;
+  if(!sc.ended&&sc.daysLeft!=null&&sc.daysLeft<=30&&sc.n>0&&pk<0.5)add('Sắp hết hạn, đạt thấp',sc,'Còn '+sc.daysLeft+' ngày · '+(sc.type==='Display'?'đúng tiến độ ':'đạt ')+Math.round(pk*100)+'% outlet',O.filter(o=>!(sc.type==='Display'?o.onTrack:o.met)));
  });
- // n_prog của outlet
- const cnt=new Map();data.tracking.forEach(t=>{if(!cnt.has(t.oid))cnt.set(t.oid,new Set());cnt.get(t.oid).add(t.prog);});
- data.outlets.forEach(o=>{o.n_prog=cnt.has(o.oid)?cnt.get(o.oid).size:0;});
- // danh sách potential chưa có promotion: bỏ outlet nay đã có, thêm outlet vừa rơi ra
- const PR2=new Map(data.programs.map(p=>[p.id,p]));
- const cov=new Set(data.tracking.filter(t=>KINDS_GAP.includes((PR2.get(t.prog)||{}).kind)).map(t=>t.oid));
- const had=new Map((data.gap||[]).map(g=>[g.oid,g]));
- data.gap=data.outlets.filter(o=>POT(o)&&!cov.has(o.oid)).map(o=>had.get(o.oid)||{oid:o.oid,outlet:o.outlet,sr:o.sr,ss:o.ss,tier:o.tier,segment:o.segment,rural:o.demo,vol3m:o.vol3m,kenh:'',hien_co:'—',de_xuat:'',asm:o.asm});
- rebuildNodes(data);
- return {report,unknown,changed:[...changed]};
-}
+ return I;}
 
-/* ---------- Cây số ---------- */
-function rebuildNodes(data){
- const N=data.nodes;const struct=[];const seen=new Set();
- N.forEach(n=>{if(n.scope_type==='Toàn S27'&&!seen.has(n.node)){seen.add(n.node);struct.push(n);}});
- const kids=new Map();struct.forEach(n=>{if(n.parent){if(!kids.has(n.parent))kids.set(n.parent,[]);kids.get(n.parent).push(n.node);}});
- const memo=new Map();
- const progs=node=>{if(memo.has(node))return memo.get(node);let s;
-  if(node==='ROOT')s=new Set([...progs('WR'),...progs('LME')]);
-  else if(node.startsWith('S:'))s=new Set([node.slice(2)]);
-  else{s=new Set();(kids.get(node)||[]).forEach(k=>progs(k).forEach(x=>s.add(x)));}
-  memo.set(node,s);return s;};
- const nsch=node=>node.startsWith('S:')?1:(kids.get(node)||[]).reduce((a,k)=>a+nsch(k),0);
- const PR=new Map(data.programs.map(p=>[p.id,p]));
- const T=data.tracking;
- const MP=new Set(T.filter(t=>MEAS.includes(t.status)).map(t=>t.prog));
- const X=new Set(T.filter(t=>KINDS.includes((PR.get(t.prog)||{}).kind)).map(t=>t.oid));
- const F={'ASM':'asm','SS':'ss','SR/DSM':'sr'};
- const scopeOids=new Map();
- const oidsOf=(st,sv)=>{const k=st+'|'+sv;if(!scopeOids.has(k)){const L=st==='Toàn S27'?data.outlets:data.outlets.filter(o=>o[F[st]]===sv);
-  scopeOids.set(k,{all:new Set(L.map(o=>o.oid)),pt:new Set(L.filter(POT).map(o=>o.oid)),base:new Set(L.filter(o=>POT(o)&&!X.has(o.oid)).map(o=>o.oid))});}return scopeOids.get(k);};
- const byProg=new Map();T.forEach(t=>{if(!byProg.has(t.prog))byProg.set(t.prog,[]);byProg.get(t.prog).push(t);});
- const scopes=N.filter(n=>n.node==='ROOT').map(n=>[n.scope_type,n.scope]);
- const out=[];
- struct.forEach(s=>{
-  const P=progs(s.node);const R=[];P.forEach(p=>(byProg.get(p)||[]).forEach(t=>R.push(t)));
-  scopes.forEach(([st,sv])=>{const sc=oidsOf(st,sv);
-   const by=new Map();
-   R.forEach(t=>{if(!sc.all.has(t.oid))return;const tag=t.status==='Không có target'?'_none':MP.has(t.prog)?t.status:'_wait';if(!by.has(t.oid))by.set(t.oid,[]);by.get(t.oid).push(tag);});
-   let meas=0,dat=0,wait=0;
-   by.forEach(L=>{const m=L.some(x=>x!=='_wait'&&x!=='_none');if(m){meas++;if(L.includes('Đã đạt'))dat++;}else if(L.includes('_wait'))wait++;});
-   let pn=0;sc.base.forEach(o=>{if(!by.has(o))pn++;});
-   const total=sc.all.size,tg=by.size,pt=sc.pt.size;
-   const nolist=s.parent==='NOLIST';
-   out.push({node:s.node,level:s.level,name:s.name,parent:s.parent,n_schemes:nsch(s.node),scope_type:st,scope:sv,total,tg,tg_pct:total?r1(100*tg/total):0,
-    n_measured:meas,n_wait:wait,dat:meas?dat:null,dat_pct:meas?r1(100*dat/meas):null,gap:meas?meas-dat:null,gap_pct:meas?r1(100*(meas-dat)/meas):null,
-    pot_total:pt,pot_none:nolist?null:pn,pot_pct:nolist?null:(pt?r1(100*pn/pt):0)});
-  });
- });
- data.nodes=out;return out;
-}
+/* ---------- gộp bản upload mới (khoá = code = Group No) ---------- */
+function merge(old,parsed,files,asOf,map,by){
+ const P=JSON.parse(JSON.stringify(old||{schemes:[],files:[],map:{}}));P.map=Object.assign({},P.map||{},map||{});
+ const codes=new Set(parsed.map(s=>s.code));
+ P.schemes=(P.schemes||[]).filter(s=>!codes.has(s.code)).concat(parsed.map(s=>Object.assign({},s,{asOf})));
+ const fn=new Set(files.map(f=>f.name));P.files=(P.files||[]).filter(f=>!fn.has(f.name)&&P.schemes.some(s=>s.file===f.name)).concat(files);
+ P.asOf=asOf;P.updated=new Date().toISOString();P.by=by||'';return P;}
+/* ngày chốt ở CUỐI tên file: "..._7.12.xlsx" → yyyy-12-07 (năm = năm truyền vào). Không chắc thì trả null để hỏi người dùng. */
+function asOfFromName(n,year){const b=String(n||'').replace(/\.(xlsx|xlsm|xls)$/i,'');
+ const m=/(?:^|[^\d.])(\d{1,2})\.(\d{1,2})$/.exec(b);if(!m)return null;
+ const iso=year+'-'+p2(+m[2])+'-'+p2(+m[1]);return validISO(iso)?iso:null;}
 
-const API={parseSIS,applySIS,rebuildNodes,qty,parseTiming,evalRow,DEFAULT_MAP,POT};
-if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.WIRCORE=API;
-})(typeof window!=='undefined'?window:globalThis);
+const API={TYPES,DEFAULT_TYPE,num,qty,parseSheet,parseWorkbook,guessType,typeOf,compute,issues,merge,months,budgetOf,asOfFromName,
+ computeAll:(promo)=>((promo&&promo.schemes)||[]).map(s=>compute(s,promo.map,promo.asOf))};
+if(typeof module!=='undefined'&&module.exports)module.exports=API;
+if(typeof window!=='undefined'){window.PromoCore=API;if(window.__wirStart){const f=window.__wirStart;window.__wirStart=null;f();}}
+})();
