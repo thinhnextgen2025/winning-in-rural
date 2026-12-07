@@ -205,7 +205,26 @@ function asOfFromName(n,year){const b=String(n||'').replace(/\.(xlsx|xlsm|xls)$/
  const m=/(?:^|[^\d.])(\d{1,2})\.(\d{1,2})$/.exec(b);if(!m)return null;
  const iso=year+'-'+p2(+m[2])+'-'+p2(+m[1]);return validISO(iso)?iso:null;}
 
-const API={TYPES,DEFAULT_TYPE,num,qty,parseSheet,parseWorkbook,guessType,typeOf,compute,issues,merge,months,budgetOf,asOfFromName,
+/* ---------- 4A (anh Thịnh duyệt 07/12: TIP 4k/8k = A3) ---------- */
+const AS=['A1','A2','A3','A4'];
+const DEFAULT_A={'136235':'A3','136572':'A3','136568':'A3','137167':'A3','137169':'A3','137760':'A3','137761':'A3','136471':'A3','136473':'A3',
+ '137465':'A4','137466':'A4','137481':'A4','137540':'A4'};
+/* code chưa có trong bảng: Sell-out → A4, còn lại → A3, đánh dấu guess để báo Issues */
+function aOf(sc,amap){const m=(amap&&amap[sc.code])||DEFAULT_A[sc.code];if(m&&AS.includes(m))return {a:m,guess:false};
+ return {a:sc.type==='Sell-out'?'A4':'A3',guess:true};}
+/* outlet còn thiếu gì để đạt: số két thiếu, các tháng thiếu ảnh (display), tỷ lệ tiến độ 0–1 */
+function gapOf(o,sc){const r={k:Math.max(0,(o.eQ||0)-(o.aQ||0)),ph:[],p:0};
+ const pk=o.eQ>0?Math.min(1,(o.aQ||0)/o.eQ):(o.met?1:0);
+ if(sc.type==='Display'){r.ph=(sc.span||[]).filter(m=>!(o.phM||[]).includes(m));const need=(sc.span||[]).length||1;r.p=(pk+Math.min(1,(o.phMN||0)/need))/2;}
+ else if(sc.type==='Sell-out'){r.p=o.eG>0?Math.min(1,(o.aG||0)/o.eG):pk;}
+ else r.p=pk;
+ return r;}
+/* bản chụp gọn để so tuần sau: theo scheme × outlet [đạt, actual két, số tháng ảnh X, chi] */
+function snapshot(list,asOf){const sch={};(list||[]).forEach(sc=>{const o={};(sc.outlets||[]).forEach(x=>{o[x.oid]=[(sc.type==='Display'?x.okAll:x.met)?1:0,x.aQ||0,x.phMN||0,x.pay||0];});
+ sch[sc.code]={S:sc.S,type:sc.type,unit:sc.unit,n:sc.n,ok:sc.nOk,pay:sc.pay,o};});return {asOf:asOf||'',sch};}
+function addSnapshot(hist,snap){const H=(hist||[]).filter(h=>h.asOf!==snap.asOf);H.push(snap);H.sort((a,b)=>a.asOf<b.asOf?-1:1);return H.slice(-26);}
+
+const API={TYPES,DEFAULT_TYPE,AS,DEFAULT_A,aOf,gapOf,snapshot,addSnapshot,num,qty,parseSheet,parseWorkbook,guessType,typeOf,compute,issues,merge,months,budgetOf,asOfFromName,
  computeAll:(promo)=>((promo&&promo.schemes)||[]).map(s=>compute(s,promo.map,promo.asOf))};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;
 if(typeof window!=='undefined'){window.PromoCore=API;if(window.__wirStart){const f=window.__wirStart;window.__wirStart=null;f();}}

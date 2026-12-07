@@ -1,33 +1,50 @@
 <div class="pp">
-<header class="hero">
- <div class="hero-l">
-  <div class="eyebrow">Heineken Việt Nam · Region Mekong 1</div>
-  <h1>Winning in Rural</h1>
-  <p class="sub" id="h-sub">—</p>
+<header class="top">
+ <div class="brand">
+  <div class="mark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l1.9 4.1 4.5.5-3.4 3 1 4.4L8 11.2l-4 2.3 1-4.4-3.4-3 4.5-.5z" fill="#fff"/></svg></div>
+  <div><h1>Winning in Rural</h1><small>Region Mekong 1 · Promotion Online</small></div>
  </div>
- <div class="hero-tt"><span class="ver">bản 07/12 18:30</span></div>
+ <nav class="tabs" role="tablist" id="tabs" aria-label="Các trang">
+  <button class="tab on" role="tab" data-tab="track" aria-selected="true">Winning in rural tracking</button>
+  <button class="tab" role="tab" data-tab="issues" aria-selected="false">Issues <span class="badge" id="iss-badge">–</span></button>
+ </nav>
+ <div class="sp"></div>
+ <div class="asof" id="asof">–</div>
+ <div class="hero-tt"><span class="ver">bản 07/12 23:23</span></div>
 </header>
-<nav class="tabs" role="tablist" id="tabs" aria-label="Các trang">
- <button role="tab" data-tab="wr" aria-selected="true">Winning in rural tracking</button>
- <button role="tab" data-tab="is" aria-selected="false">Issues</button>
-</nav>
-<main>
- <section class="tab" id="tab-wr" role="tabpanel">
-  <div class="kpis" id="wr-kpi"></div>
-  <div class="split">
-   <div class="left">
-    <div class="card"><div class="card-h"><h2>Scheme theo S và loại</h2><p class="hint">Bấm dòng để xem chi tiết bên phải · bấm số để mở danh sách outlet</p></div><div id="wr-tree"></div></div>
-    <div class="card"><div class="card-h"><h2>Kế hoạch Winning Rural và thực tế</h2><p class="hint">Plan / re-submit theo action · thực tế lấy từ Promotion Online</p></div><div id="wr-plan"></div></div>
+<div class="filters" id="filters">
+ <span class="flab">S</span><div class="seg" id="fS"></div>
+ <span class="chev">›</span>
+ <div class="dd"><button type="button" class="sel" data-dd="mSS" id="fSS"></button><div class="menu" id="mSS"></div></div>
+ <span class="chev">›</span>
+ <div class="dd"><button type="button" class="sel" data-dd="mSR" id="fSR"></button><div class="menu" id="mSR"></div></div>
+ <div class="vdiv"></div>
+ <span class="flab">4A</span><div class="chips" id="fA"></div>
+ <div class="vdiv"></div>
+ <span class="flab">Loại</span><div class="chips" id="fT"></div>
+</div>
+<main class="body" id="tab-track" role="tabpanel">
+ <section class="main">
+  <div class="r1" id="r1"></div>
+  <div class="r2">
+   <div class="card tree" id="tree"></div>
+   <div class="col">
+    <div class="card" id="scatter"></div>
+    <div class="card heatc" id="heat"></div>
    </div>
-   <aside class="panel" id="wr-panel" aria-live="polite"></aside>
   </div>
  </section>
- <section class="tab" id="tab-is" role="tabpanel" hidden>
-  <div class="kpis" id="is-kpi"></div>
-  <div class="split">
-   <div class="left" id="is-left"></div>
-   <aside class="panel" id="is-panel" aria-live="polite"></aside>
+ <aside class="panel" id="panel" aria-live="polite"></aside>
+</main>
+<main class="body" id="tab-issues" role="tabpanel" hidden>
+ <section class="main">
+  <div class="ikpis" id="ikpis"></div>
+  <div class="irow">
+   <div class="card q" id="queue"></div>
+   <div class="card ndl" id="ndl"></div>
   </div>
  </section>
+ <aside class="panel" id="ipanel" aria-live="polite"></aside>
 </main>
 </div>
+<div id="tip" role="tooltip"></div>
