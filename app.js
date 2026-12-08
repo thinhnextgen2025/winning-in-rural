@@ -22,11 +22,14 @@ const OMAP=get('outlet_map')||{};
    4A theo email: 3 scheme lon 137465/137466/137481 được mail a Bình 17/11 ("Sell out Bivina") ghi "Ct LME, charge LME";
    scheme ly 137540 là "Ct A4, charge TME". Cả 4 đều có "Winning Rural" trong tên trên Promotion Online nên đều là WR, giữ ở A4
    (anh Thịnh chốt 08/12: không tách nhóm LME). Bảng 4A: wir-core.js DEFAULT_A.
-   08/12: wr_items có 1 hạng mục: TOFT 1 thùng BIX + 1 chiller 1.6L (mail 17/11 mục 2 "Ct A4"), chưa tạo trên Promotion Online. */
+   08/12: wr_items có 1 hạng mục: TOFT 1 thùng BIX + 1 chiller 1.6L (mail 17/11 mục 2 "Ct A4"), chưa tạo trên Promotion Online.
+   08/12 (anh Thịnh): hạng mục thuộc Winning Rural nhưng không có target / không chạy Promotion Online (brewery tour, signage, TPO,
+   taskforce, retailer engagement, banquet, mini banquet, tài trợ bia trưởng nhóm, tặng bia chính quyền) cũng đưa vào wr_items → dòng đỏ.
+   Trường via = kênh chạy thay cho Promotion Online. */
 const ITEMS=get('wr_items')||[],BUDG=get('wr_budget')||[],HIST=get('promo_hist')||[];
 const ASOF=PROMO.asOf||'';
 const TYPES=C.TYPES,AS=['A1','A2','A3','A4'];
-const A_NAME={A1:'Awareness',A2:'',A3:'Availability',A4:'Affordability'};
+const A_NAME={A1:'Awareness',A2:'Accessibility',A3:'Availability',A4:'Affordability'};
 
 /* ---------- tiện ích ---------- */
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -88,7 +91,7 @@ function schemesF(rows){const set=new Set(rows.map(r=>r.s));return L.filter(s=>i
 const hasData=it=>it.codes&&it.codes.some(c=>SCH.has(c));
 /* S của hạng mục: chuỗi hoặc mảng (ví dụ display tại gia áp cả S15 và S27) */
 const itemS=x=>[].concat(x.S||'S27');
-const ndList=()=>ITEMS.filter(x=>!hasData(x)&&(F.S==='all'||itemS(x).includes(F.S))&&(F.A==='all'||x.a===F.A)).sort((p,q)=>AS.indexOf(p.a)-AS.indexOf(q.a));
+const ndList=()=>ITEMS.filter(x=>!hasData(x)&&(F.S==='all'||itemS(x).includes(F.S))&&(F.A==='all'||x.a===F.A)).sort((p,q)=>AS.indexOf(p.a)-AS.indexOf(q.a)||TYPES.indexOf(p.type)-TYPES.indexOf(q.type));
 
 /* ---------- tooltip + click registry ---------- */
 let H={},HN=0,TT={};
@@ -258,14 +261,14 @@ function tree(rows,list){const nd=ndList();
 /* ---------- khung phải ---------- */
 const ndCard=x=>`<div class="ndc"><div class="nm red">${esc(x.name)}</div>
   <dl class="kv" style="margin-top:6px"><dt>4A · Loại</dt><dd>${x.a} ${A_NAME[x.a]||''} · ${x.type}</dd>${x.S?`<dt>S</dt><dd>${esc(itemS(x).join(', '))}</dd>`:''}${x.mechanic?`<dt>Cơ chế</dt><dd>${esc(x.mechanic)}</dd>`:''}${x.period?`<dt>Thời gian</dt><dd>${esc(x.period)}</dd>`:''}
-  ${x.allocation?`<dt>Allocation</dt><dd>${esc(x.allocation)}</dd>`:''}${x.charge?`<dt>Charge</dt><dd>${esc(x.charge)}</dd>`:''}<dt>Code</dt><dd>${x.codes&&x.codes.length?'#'+x.codes.join(', #'):'<span class="red">Chưa tạo trên Promotion Online</span>'}</dd>
+  ${x.allocation?`<dt>Allocation</dt><dd>${esc(x.allocation)}</dd>`:''}${x.charge?`<dt>Charge</dt><dd>${esc(x.charge)}</dd>`:''}<dt>Code</dt><dd>${x.codes&&x.codes.length?'#'+x.codes.join(', #'):x.via?'<span class="red">Không có trên Promotion Online</span> · '+esc(x.via):'<span class="red">Chưa tạo trên Promotion Online</span>'}</dd>
   ${x.note?`<dt>Ghi chú</dt><dd>${esc(x.note)}</dd>`:''}${x.src?`<dt>Nguồn</dt><dd>${esc(x.src)}</dd>`:''}</dl>
   ${x.alloc_ss&&x.alloc_ss.length?`<div class="sec-t" style="margin-top:10px"><span>PHÂN BỔ THEO SS</span><span class="mute" style="font-weight:500">${vn(x.alloc_ss.reduce((a,r)=>a+r.n,0))} ${esc(x.alloc_unit||'')}</span></div>
    ${x.alloc_ss.map(r=>`<div class="it3"><span>${esc(r.ss)}</span><b class="tnum">${vn(r.n)}</b></div>`).join('')}`:''}</div>`;
 function ndPanel(el){const Ls=ndList();const card=ndCard;
  el.innerHTML=`<div><div class="crumb">Winning in Rural › scheme chưa có dữ liệu</div><div class="ptitle red" style="margin-top:4px">${Ls.length} scheme chưa có dữ liệu</div></div>
   <div style="overflow:auto;min-height:0">${Ls.map(card).join('')}</div>
-  <div class="pfoot"><button type="button" class="btn sec" data-h="${act(()=>{P={mode:'scheme'};drawPanel();})}">‹ Quay lại</button><button type="button" class="btn pri" data-h="${act(()=>exportX('scheme-chua-co-du-lieu',[{l:'4A',k:'a'},{l:'Scheme',k:'name'},{l:'Loại',k:'type'},{l:'S',x:r=>itemS(r).join(', ')},{l:'Thời gian',k:'period'},{l:'Cơ chế',k:'mechanic'},{l:'Allocation',k:'allocation'},{l:'Charge',k:'charge'},{l:'Code',x:r=>r.codes.join(', ')},{l:'Phân bổ SS',x:r=>(r.alloc_ss||[]).map(z=>z.ss+': '+z.n).join('; ')},{l:'Nguồn',k:'src'}],Ls))}">Tải danh sách</button></div>`;}
+  <div class="pfoot"><button type="button" class="btn sec" data-h="${act(()=>{P={mode:'scheme'};drawPanel();})}">‹ Quay lại</button><button type="button" class="btn pri" data-h="${act(()=>exportX('scheme-chua-co-du-lieu',[{l:'4A',k:'a'},{l:'Scheme',k:'name'},{l:'Loại',k:'type'},{l:'S',x:r=>itemS(r).join(', ')},{l:'Thời gian',k:'period'},{l:'Cơ chế',k:'mechanic'},{l:'Allocation',k:'allocation'},{l:'Charge',k:'charge'},{l:'Code',x:r=>r.codes.join(', ')},{l:'Chạy qua',k:'via'},{l:'Ghi chú',k:'note'},{l:'Phân bổ SS',x:r=>(r.alloc_ss||[]).map(z=>z.ss+': '+z.n).join('; ')},{l:'Nguồn',k:'src'}],Ls))}">Tải danh sách</button></div>`;}
 function drawPanel(){const el=$('panel');
  if(P.mode==='list'){el.innerHTML=`<div><div class="crumb">${esc(P.crumb||'Danh sách outlet')}</div><div class="ptitle" style="margin-top:4px">${esc(P.title)}</div></div>`;
   const multi=new Set(P.rows.map(r=>r.s)).size>1;table(el,listCols(multi),P.rows,{name:P.title,xcols:OCOLS});
