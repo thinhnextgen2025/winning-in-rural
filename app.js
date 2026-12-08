@@ -75,11 +75,11 @@ function status(s,g){if(s.ended)return 'done';const T=s.tPct||0;if(!T)return 'gr
  if(s.daysLeft!=null&&s.daysLeft<=7&&P<.8)return 'risk';const R=P/T;return R>=.9?'ok':R>=.6?'slow':'risk';}
 
 /* ---------- bộ lọc ---------- */
-const F={S:'S27',ss:'',sr:'',A:'all',T:'all',sel:null,tab:'track',view:'fun',issue:'exp'};
+const F={S:'S27',ss:'',sr:'',A:'all',sel:null,tab:'track',view:'fun',issue:'exp'};
 let P={mode:'scheme'};
 const inS=r=>F.S==='all'||r.S===F.S;
 const inP=r=>(!F.ss||(F.ss==='__none'?!r.ss:r.ss===F.ss))&&(!F.sr||r.sr===F.sr);
-const inA=r=>(F.A==='all'||r.A===F.A)&&(F.T==='all'||r.type===F.T);
+const inA=r=>F.A==='all'||r.A===F.A;
 const rowsF=()=>ROWS.filter(r=>inS(r)&&inP(r)&&inA(r));
 const personOn=()=>!!(F.ss||F.sr);
 function aggOf(s,rows){const R=rows.filter(r=>r.s===s);const g={n:R.length,sold:0,ok:0,track:0,pay:0,est:0,sys:0,rows:R};
@@ -89,7 +89,7 @@ function schemesF(rows){const set=new Set(rows.map(r=>r.s));return L.filter(s=>i
  .sort((a,b)=>AS.indexOf(a.A)-AS.indexOf(b.A)||TYPES.indexOf(a.type)-TYPES.indexOf(b.type)||(a.S<b.S?-1:a.S>b.S?1:0)||(a.t0<b.t0?-1:1));}
 const hasData=it=>it.codes&&it.codes.some(c=>SCH.has(c));
 /* kế hoạch WR chỉ có cho S27 */
-const ndList=()=>F.S==='S15'?[]:ITEMS.filter(x=>!hasData(x)&&(F.A==='all'||x.a===F.A)&&(F.T==='all'||x.type===F.T));
+const ndList=()=>F.S==='S15'?[]:ITEMS.filter(x=>!hasData(x)&&(F.A==='all'||x.a===F.A));
 
 /* ---------- tooltip + click registry ---------- */
 let H={},HN=0,TT={};
@@ -136,8 +136,7 @@ function filters(){
  else [...pp.sr.values()].sort((a,b)=>a.ss<b.ss?-1:a.ss>b.ss?1:b.n-a.n).forEach(v=>{if(!F.ss&&v.ss!==lss){h2+=`<div class="grp">${esc(v.ss)}</div>`;lss=v.ss;}
   h2+=`<div class="${F.sr===v.sr?'on':''}" data-h="${setSR(v.ss,v.sr)}">${v.sr?esc(v.sr):'<span class="red">Chưa gắn SR</span>'}<span>${vn(v.n)} lượt</span></div>`;});
  $('mSR').innerHTML=h2;
- $('fA').innerHTML=['all',...AS].map(k=>`<button type="button" class="chip ${F.A===k?'on':''}" data-h="${act(()=>{F.A=k;P={mode:'scheme'};render();})}">${k==='all'?'Tất cả':k}</button>`).join('');
- $('fT').innerHTML=['all',...TYPES].map(k=>`<button type="button" class="chip ${F.T===k?'on':''}" data-h="${act(()=>{F.T=k;P={mode:'scheme'};render();})}">${k==='all'?'Tất cả':k}</button>`).join('');}
+ $('fA').innerHTML=['all',...AS].map(k=>`<button type="button" class="chip ${F.A===k?'on':''}" data-h="${act(()=>{F.A=k;P={mode:'scheme'};render();})}">${k==='all'?'Tất cả':k}</button>`).join('');}
 
 /* ---------- danh sách outlet (khung phải) ---------- */
 function rowStatus(r){const s=r.s,o=r.o;if(s.type==='Display')return o.okAll?'Pass':!o.met?(o.aQ>0?'Chưa đủ két':'Chưa bán'):o.phPast?'Đúng tiến độ':'Thiếu ảnh';
