@@ -1,1 +1,148 @@
-/* theme.css · để trống: toàn bộ style ở app.css (bản 07/12 v2) */
+/* theme.css · lớp màu & tương phản v3 (08/12/2026) · nạp sau app.css, chỉ đổi màu/độ đậm/cỡ chữ tối thiểu 11px.
+   Không đổi bố cục. Màu đặc, phẳng: không gradient, không trong suốt, không opacity.
+   Thứ tự mắt: hàng KPI (2 khối tô nền khác nhau) → cây scheme (dòng A là tiêu đề nhóm) → khung phải (có đầu khung tô nền). */
+:root{
+ /* chữ: 3 bậc, đều đạt WCAG AA trên trắng, nền canvas, nền khối và nền dòng chọn */
+ --ink:#111B16;--ink-2:#3D4A43;--ink-3:#56635B;
+ /* đường kẻ & nền */
+ --line:#D6DFDA;--line-2:#C3CEC8;--track:#E9EEEB;--plane:#F2F5F3;--canvas:#EDF2EE;
+ /* khối Tracking outlet (xanh HVN) */
+ --g-tint:#E4F2E9;--g-line:#A9D5B9;--g-ink:#05501E;
+ /* khối Tiến độ thực thi (xanh dương phụ) */
+ --b-tint:#E3EFF8;--b-line:#A7CCE8;--b-ink:#08507F;
+ /* dòng đang chọn */
+ --sel:#C6E5D2;--sel-bar:#0B8137;
+ /* tiêu đề nhóm A */
+ --a-bg:#E2ECE6;
+ /* trạng thái (đỏ chỉ cho cảnh báo, vàng chỉ cho chậm) */
+ --risk-bg:#FDE8E7;--risk-line:#F0ABA5;--risk-ink:#A3190F;
+ --slow-bg:#FEF0C7;--slow-line:#E6BE5C;--slow-ink:#6E4800;
+ --ok-bg:#DDF0E4;--ok-line:#9FD1B1;
+ --grey-bg:#E7ECE9;--grey-line:#C3CEC8;
+}
+.mute{color:var(--ink-3)}
+.gry{color:var(--ink-3)}
+.link{text-decoration-color:var(--ink-3)}
+
+/* ---------- khung ngoài: header + lọc trắng, vùng nội dung canvas sáng để thẻ trắng nổi lên ---------- */
+.top{background:#fff;border-bottom-color:var(--line)}
+.filters{background:#fff;border-bottom-color:var(--line-2)}
+.body{background:var(--canvas);padding-top:10px;row-gap:10px}
+.panel{gap:10px}
+.card,.panel{border-color:var(--line-2)}
+.tabs{background:var(--plane);border-color:var(--line)}
+.tab{color:var(--ink-2)!important}
+.flab{color:var(--ink-2)}
+.chev{color:var(--ink-3)}
+.seg{border-color:var(--line-2)}
+.sel{border-color:var(--line-2)!important}
+.chip{border-color:var(--line-2)!important}
+.chip.on{background:var(--green)!important;border-color:var(--green)!important;color:#fff!important}
+.menu .grp{font-size:11px;color:var(--ink-3)}
+.btn.sec{border-color:var(--line-2)!important;color:var(--ink)}
+
+/* ---------- hàng KPI: 2 khối tô nền đặc khác nhau ---------- */
+.r1{gap:14px}
+.r1 .blk{gap:4px;padding:4px 6px 6px;border-radius:14px;border:1px solid var(--g-line);background:var(--g-tint)}
+.r1 .blk+.blk{border-color:var(--b-line);background:var(--b-tint)}
+.r1 .blkh{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:800;letter-spacing:.5px;color:var(--g-ink);padding-left:4px}
+.r1 .blkh::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--green);flex:none}
+.r1 .blk+.blk .blkh{color:var(--b-ink)}
+.r1 .blk+.blk .blkh::before{background:var(--blue)}
+.r1 .blk .cards{gap:8px}
+.r1 .kpi{border-color:var(--g-line);padding:6px 14px 6px}
+.r1 .blk+.blk .kpi{border-color:var(--b-line)}
+.r1 .klab{color:var(--ink);font-weight:700}
+.r1 .kbig{font-weight:800;color:var(--ink)}
+.r1 .kbig .link{text-decoration-color:var(--line-2)}
+.r1 .kbig small{font-weight:800;color:var(--g-ink)}
+.r1 .blk+.blk .kbig small{color:var(--b-ink)}
+.r1 .kbud{border-top-color:var(--line)}
+.r1 .kbud small{color:var(--ink-2)}
+.ksub,.kunits{color:var(--ink-2)}
+
+/* ---------- cây scheme ---------- */
+.tree .hd{color:var(--ink-2);font-weight:700;border-bottom-color:var(--line-2)}
+/* dòng A = tiêu đề nhóm: nền đặc, nhãn A tô xanh đặc chữ trắng */
+.tree .ah{height:28px;margin:4px -6px 2px;padding:0 8px 0 6px;border-radius:7px;border-bottom:0;background:var(--a-bg)}
+.tree .ah .a{min-width:28px;height:20px;padding:0 6px;border-radius:5px;background:var(--green);color:#fff;font-weight:800;font-size:12px;display:inline-grid;place-items:center}
+.tree .ah .an{color:var(--ink);font-weight:700;font-size:13px}
+.tree .ah .sum{color:var(--ink-2)}
+.tree .ah.off{background:var(--plane)}
+.tree .ah.off .a{background:#fff;color:var(--ink-3);box-shadow:inset 0 0 0 1px var(--line-2)}
+.tree .ah.off .an,.tree .ah.off .sum{color:var(--ink-3)}
+/* dòng scheme */
+.tree .sr{box-shadow:inset 0 -1px 0 var(--track)}
+.tree .sr:hover{background:var(--plane)}
+.tree .sr .nm{color:var(--ink)}
+.tree .sr.on{background:var(--sel);box-shadow:inset 4px 0 0 var(--sel-bar)}
+.tree .sr.on .nm{color:var(--g-ink);font-weight:800}
+.tree .sr.on .ty,.tree .sr.on .mute{color:var(--ink-2)}
+.ty{font-size:11px;color:var(--ink-3)}
+.tree .ndr{color:var(--red-text);border-top-color:var(--line-2)}
+.legend{color:var(--ink-2)}
+
+/* ---------- khung phải: đầu khung tô nền ---------- */
+.panel>div:first-child:has(>.crumb){margin:-16px -16px -2px;padding:12px 16px 10px;background:var(--g-tint);border-bottom:1px solid var(--g-line);border-radius:13px 13px 0 0}
+.crumb{color:var(--g-ink);font-weight:700}
+.ptitle{color:var(--ink);font-weight:800}
+.ptitle.red{color:var(--red-text)}
+.pc{background:#fff;border-color:var(--line-2);color:var(--ink-2)}
+/* chip trạng thái: nền đặc nhạt + viền + chữ đậm */
+.st{border:1px solid transparent;font-weight:800}
+.st.risk{background:var(--risk-bg);border-color:var(--risk-line);color:var(--risk-ink)}
+.st.slow{background:var(--slow-bg);border-color:var(--slow-line);color:var(--slow-ink)}
+.st.ok{background:var(--ok-bg);border-color:var(--ok-line);color:var(--g-ink)}
+.st.done,.st.grey{background:var(--grey-bg);border-color:var(--grey-line);color:var(--ink-2)}
+details.more{border-color:var(--line-2)}
+details.more summary{color:var(--ink)}
+.sec-t{color:var(--ink);font-weight:800}
+/* 2 nhóm ô trong khung phải cùng màu với 2 khối KPI */
+.pgh{font-size:11px;font-weight:800;color:var(--g-ink)}
+.pg+.pg .pgh{color:var(--b-ink)}
+.pbx{background:var(--g-tint);border-color:var(--g-line)}
+.pg+.pg .pbx{background:var(--b-tint);border-color:var(--b-line)}
+.pbx:hover,.pg+.pg .pbx:hover{border-color:var(--green)}
+.pbx .pl{font-size:11px;color:var(--ink-2);font-weight:600}
+.pbx b{color:var(--ink);font-weight:800}
+.pbx b small{font-size:11px;font-weight:800;color:var(--g-ink)}
+.pg+.pg .pbx b small{color:var(--b-ink)}
+.pbx i{font-size:11px;letter-spacing:-.2px;color:var(--ink-2)}
+.ol{border-bottom-color:var(--line)}
+.ol .on2{color:var(--ink-3)}
+.meter{background:var(--track)}
+.kv dt{color:var(--ink-2)}
+.cap{color:var(--ink-2)}
+table.ot th{background:var(--plane);color:var(--ink-2);border-bottom-color:var(--line-2)}
+table.ot td .s2{font-size:11px;color:var(--ink-3)}
+.tag{font-size:11px}
+
+/* ---------- Issues: 3 mức phân biệt bằng nền đặc + thanh màu ---------- */
+.ik .klab{color:var(--ink);font-weight:700}
+.ik .kbig{font-weight:800}
+.ik .delta{color:var(--ink-2);border-top-color:var(--line)}
+.ik:has(.st.risk){border-color:var(--risk-line);box-shadow:inset 0 4px 0 var(--red)}
+.ik:has(.st.slow){border-color:var(--slow-line);box-shadow:inset 0 4px 0 var(--amber)}
+.ik:has(.st.grey){box-shadow:inset 0 4px 0 #7D8A83}
+.ik:hover{border-color:var(--green)}
+.qh{font-size:11px;color:var(--ink-2);font-weight:700;border-bottom-color:var(--line-2)}
+.q .lvl{margin:8px -8px 2px;padding:0 10px;height:26px;border-radius:7px;font-size:12.5px;font-weight:800}
+.q .lvl:has(svg[aria-label="Nguy cơ"]){background:var(--risk-bg);color:var(--risk-ink);box-shadow:inset 4px 0 0 var(--red)}
+.q .lvl:has(svg[aria-label="Chậm"]){background:var(--slow-bg);color:var(--slow-ink);box-shadow:inset 4px 0 0 var(--amber)}
+.q .lvl:has(svg[aria-label="Chưa bắt đầu"]){background:var(--grey-bg);color:var(--ink-2);box-shadow:inset 4px 0 0 #7D8A83}
+.q .lvl .cnt{color:inherit;font-weight:600}
+.qi{box-shadow:inset 0 -1px 0 var(--track)}
+.qi:hover{background:var(--plane)}
+.qi.on{background:var(--sel);box-shadow:inset 4px 0 0 var(--sel-bar)}
+.qi.on .t{color:var(--g-ink);font-weight:800}
+.qi.on .h,.qi.on .mute,.qi.on .c small{color:var(--ink-2)}
+.qi .t{color:var(--ink)}
+.qi .h{color:var(--ink-2)}
+.qi .c small{font-size:11px;color:var(--ink-3)}
+.own{background:var(--plane);border-color:var(--line-2);color:var(--ink-2)}
+.ndl .g{color:var(--ink)}
+.ndl .g span{color:var(--ink-3)}
+.ndl .it,.ndl .it2{border-bottom-color:var(--line)}
+.ndl .it .ty2{font-size:11px;color:var(--ink-3)}
+.lr{border-bottom-color:var(--line)}
+.lr .mt{color:var(--ink-2)}

@@ -258,3 +258,5 @@ table.ot th.srt{cursor:pointer}
 .it3{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px}
 #lockbtn{display:none!important}
 .r1 .kbig{font-size:30px}
+/* 08/12 bố cục: nút cuối khung phải luôn dính đáy, phần giữa cuộn */
+.panel>.pfoot{position:sticky;bottom:-16px;margin:auto -16px -16px;padding:10px 16px 16px;background:inherit;z-index:2}

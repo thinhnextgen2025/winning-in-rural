@@ -190,8 +190,8 @@ const listCols=multi=>[
 /* 4 thẻ = 2 khối. Mỗi thẻ: số outlet + budget. Budget: đ là số chính, đơn vị quà ở dòng nhỏ; không có đ thì lấy đơn vị có nhiều outlet nhất. */
 function sumUnits(list,G,key){const m=new Map();list.forEach(s=>m.set(s.unit,(m.get(s.unit)||0)+(G.get(s)[key]||0)));return m;}
 function mainUnit(list,G){const c=new Map();list.forEach(s=>c.set(s.unit,(c.get(s.unit)||0)+G.get(s).n));if(c.get('đ'))return 'đ';let b=null,bn=-1;c.forEach((n,u)=>{if(n>bn){bn=n;b=u;}});return b;}
-function budHtml(m,big,h,extra){const v=m.get(big)||0;const rest=[...m.entries()].filter(([u,x])=>u!==big&&x>0).map(([u,x])=>vn(x)+' '+u).join(' · ');
- return `<div class="kbud"><b class="link" data-h="${h}">${big?esc(qty(v,big)):'–'}</b>${extra?` <small>${extra}</small>`:''}</div><div class="kunits" title="${esc(rest)}">${rest?'+ '+esc(rest):'&nbsp;'}</div>`;}
+/* số lớn: phần số to, đơn vị nhỏ */
+const qtyP=(v,u)=>u==='đ'?(Math.abs(v)>=1e9?[d2(v/1e9),'tỷ đ']:Math.abs(v)>=1e6?[d1(v/1e6),'tr đ']:[vn(v),'đ']):[vn(v),u||''];
 function r1(rows,list){
  const n=rows.length,uo=new Set(rows.map(r=>r.oid)).size;
  const R_act=rows.filter(r=>r.sold),R_est=rows.filter(r=>r.est>0),R_av=rows.filter(r=>(r.o.sys||0)>0),R_ok=rows.filter(r=>r.met);
@@ -201,21 +201,28 @@ function r1(rows,list){
  const dl=(cur,k)=>{if(!pv)return '';const d=cur-pv[k];return `<span class="kdl ${d>=0?'up':'dn'}" title="so với ${dmy(PREV.asOf)}">${d>=0?'▲':'▼'} ${vn(Math.abs(d))}</span>`;};
  const open=(t,R)=>act(()=>openList(t,R));
  const pE=mE.get(big)||0,pP=mP.get(big)||0,pA=mA.get(big)||0;
- const card=(lab,cnt,pc,R,sub,bud,k)=>`<div class="card kpi"><div class="klab">${lab}${k?dl(cnt,k):''}</div>
-  <div class="kbig"><span class="link" data-h="${open(lab,R)}">${n?vn(cnt):'–'}</span>${pc!=null&&n?` <small>${pct(pc)}</small>`:''}</div>${sub?`<div class="ksub">${sub}</div>`:''}${bud}</div>`;
+ /* Tracking outlet: chỉ đếm outlet */
+ const cntCard=(lab,cnt,pc,R,sub,k)=>`<div class="card kpi"><div class="klab">${lab}${k?dl(cnt,k):''}</div>
+  <div class="kbig"><span class="link" data-h="${open(lab,R)}">${n?vn(cnt):'–'}</span>${pc!=null&&n?` <small>${pct(pc)}</small>`:''}</div><div class="ksub">${sub||'&nbsp;'}</div></div>`;
+ /* Tiến độ thực thi: budget là số chính (đ to, đơn vị khác dòng nhỏ), số outlet ở dòng phụ */
+ const perfCard=(lab,m,R,extra,outTxt,k)=>{const v=m.get(big)||0;const [a,u]=qtyP(v,big);
+  const rest=[...m.entries()].filter(([x,y])=>x!==big&&y>0).map(([x,y])=>vn(y)+' '+x).join(' · ');
+  return `<div class="card kpi"><div class="klab">${lab}${k?dl(R.length,k):''}</div>
+  <div class="kbig"><span class="link" data-h="${open(lab,R)}">${n&&big?a:'–'}</span>${n&&big?`<small> ${esc(u)}</small>`:''}${extra&&n?` <small>${extra}</small>`:''}</div>
+  <div class="kunits" title="${esc(rest)}">${rest?'+ '+esc(rest):'&nbsp;'}</div><div class="ksub">${outTxt}</div></div>`;};
  $('r1').innerHTML=`
   <div class="blk"><div class="blkh">Tracking outlet</div><div class="cards">
-   ${card('Outlet tham gia',n,null,rows,`${vn(uo)} outlet khác nhau · ${list.filter(s=>G.get(s).n).length} scheme`,budHtml(mE,big,open('Outlet tham gia',rows)),'n')}
-   ${card('Active',R_act.length,n?R_act.length/n:0,R_act,'',budHtml(mA,big,open('Active',R_act)),'sold')}
+   ${cntCard('Outlet tham gia',n,null,rows,`${vn(uo)} outlet khác nhau · ${list.filter(s=>G.get(s).n).length} scheme`,'n')}
+   ${cntCard('Active',R_act.length,n?R_act.length/n:0,R_act,'','sold')}
   </div></div>
   <div class="blk"><div class="blkh">Tiến độ thực thi</div><div class="cards">
-   ${card('Estimate',R_est.length,null,R_est,'',budHtml(mE,big,open('Estimate',R_est)),null)}
-   ${card('Actual',R_av.length,null,R_av,'',budHtml(mA,big,open('Actual',R_av),pE?pct(pA/pE)+' est.':''),null)}
-   ${card('Pass',R_ok.length,n?R_ok.length/n:0,R_ok,'',budHtml(mP,big,open('Pass',rows.filter(r=>r.pay>0)),pE?pct(pP/pE)+' est.':''),'ok')}
+   ${perfCard('Estimate',mE,R_est,'',vn(R_est.length)+' outlet',null)}
+   ${perfCard('Actual',mA,R_av,pE?pct(pA/pE)+' est.':'',vn(R_av.length)+' outlet',null)}
+   ${perfCard('Pass',mP,rows.filter(r=>r.pay>0),pE?pct(pP/pE)+' est.':'',vn(R_ok.length)+' outlet · '+(n?pct(R_ok.length/n):'–'),'ok')}
   </div></div>`;}
 
 /* ---------- cây scheme ---------- */
-const FUNC=['#EDF1EE','#ABD8BA','#0B8137'];
+const FUNC=['#E9EEEB','#6BBA88','#0B8137'];
 const FW=340;
 function funnel(s,g){const w=FW;const sc=v=>g.n?v/g.n*w:0;
  const t=tip(`<b>${esc(s.name)}</b><div>Outlet tham gia ${vn(g.n)}</div><div>Active ${vn(g.sold)} · ${pct(g.n?g.sold/g.n:0)}</div><div>Estimate ${vn(g.nE)} · ${esc(qty(g.est,s.unit))}</div><div>Actual ${vn(g.nA)} · ${esc(qty(g.sys,s.unit))}</div><div>Pass ${vn(g.ok)} · ${pct(g.n?g.ok/g.n:0)} · ${esc(qty(g.pay,s.unit))}</div>${s.type==='Display'?`<div class="mute">Đúng tiến độ ảnh ${vn(g.track)}</div>`:''}`);
@@ -271,18 +278,19 @@ function drawPanel(){const el=$('panel');
   if(b)return `${esc(qty(personOn()?g.pay:s.pay,b.unit))} / ${esc(qty(b.cap,b.unit))} (${pct((personOn()?g.pay:s.pay)/b.cap)})`;
   if(s.budget&&s.budget.outlet)return `<span class="gry">không có budget</span> · allocation ${vn(s.budget.outlet)} outlet (đang ${vn(s.n)})`;return '<span class="gry">không có budget</span>';})();
  const fileTxt=(PROMO.files||[]).find(f=>f.name===s.file);
- const box=(lab,cnt,pc,R,val,extra)=>`<div class="pbx" data-h="${act(()=>openList(s.name+' · '+lab,R))}"><span class="pl">${lab}</span><b class="tnum">${vn(cnt)}${pc!=null?` <small>${pct(pc)}</small>`:''}</b><i title="${esc(qty(val,s.unit))}">${esc(qty(val,s.unit))}${extra?' · '+extra:''}</i></div>`;
+ const box=(lab,cnt,pc,R)=>`<div class="pbx" data-h="${act(()=>openList(s.name+' · '+lab,R))}"><span class="pl">${lab}</span><b class="tnum">${vn(cnt)}${pc!=null?` <small>${pct(pc)}</small>`:''}</b></div>`;
+ const vbox=(lab,val,R,sub)=>{const [a,u]=qtyP(val,s.unit);return `<div class="pbx" data-h="${act(()=>openList(s.name+' · '+lab,R))}"><span class="pl">${lab}</span><b class="tnum" title="${esc(qty(val,s.unit))}">${a} <small>${esc(u)}</small></b>${sub.map(t=>`<i>${t}</i>`).join('')}</div>`;};
  el.innerHTML=`<div><div class="crumb">${s.S} › ${s.A} ${A_NAME[s.A]} › ${s.type}${s.aGuess?' <span class="red">(4A tạm xếp)</span>':''}</div>
    <div class="ptitle" style="margin-top:4px">${esc(s.name)} <span class="mute" style="font-size:13px;font-weight:600">${s.S}</span></div>
-   <div class="pchips"><span class="st ${k}">${ico(k)}${ST[k].n}</span><span class="pc">#${esc(s.code)}</span><span class="pc">${ddmm(s.t0)} → ${ddmm(s.t1)}</span><span class="pc">${s.ended?'đã kết thúc':s.daysLeft!=null?'còn '+s.daysLeft+' ngày':'–'}</span>${personOn()?`<span class="pc">${esc(F.sr||(F.ss==='__none'?'Chưa gắn':F.ss))}</span>`:''}</div></div>
+   <div class="pchips"><span class="st ${k}">${ico(k)}${ST[k].n}</span><span class="pc">#${esc(s.code)}</span><span class="pc">${ddmm(s.t0)} → ${ddmm(s.t1)}</span>${!s.ended&&s.daysLeft!=null?`<span class="pc">còn ${s.daysLeft} ngày</span>`:''}${personOn()?`<span class="pc">${esc(F.sr||(F.ss==='__none'?'Chưa gắn':F.ss))}</span>`:''}</div></div>
   <details class="more"><summary>Promotion detail</summary><dl class="kv"><dt>Promotion kind</dt><dd>${esc(s.kind)}</dd><dt>Objective</dt><dd>${s.objective&&s.objective.length>2?esc(s.objective):'<span class="red">Trống (file ghi "'+esc(s.objective)+'")</span>'}</dd><dt>Budget</dt><dd>${capTxt}</dd><dt>Số liệu</dt><dd>${dmy(s.asOf)} · ${fileTxt?`<a class="link" data-h="${act(()=>dlSrc(fileTxt))}">${esc(s.file)}</a>`:esc(s.file)}</dd></dl></details>
   <div class="pst"><div class="pg"><div class="pgh">Tracking outlet</div><div class="pgb">
-   ${box('Outlet tham gia',g.n,null,g.rows,g.est)}
-   ${box('Active',g.sold,g.n?g.sold/g.n:0,g.rows.filter(r=>r.sold),g.sys)}</div></div>
+   ${box('Outlet tham gia',g.n,null,g.rows)}
+   ${box('Active',g.sold,g.n?g.sold/g.n:0,g.rows.filter(r=>r.sold))}</div></div>
    <div class="pg"><div class="pgh">Tiến độ thực thi</div><div class="pgb">
-   ${box('Estimate',g.nE,null,g.rows.filter(r=>r.est>0),g.est)}
-   ${box('Actual',g.nA,null,g.rows.filter(r=>(r.o.sys||0)>0),g.sys,g.est?pct(g.sys/g.est):'')}
-   ${box('Pass',g.ok,g.n?g.ok/g.n:0,g.rows.filter(r=>r.met),g.pay,g.est?pct(g.pay/g.est):'')}</div></div></div>
+   ${vbox('Estimate',g.est,g.rows.filter(r=>r.est>0),[vn(g.nE)+' outlet'])}
+   ${vbox('Actual',g.sys,g.rows.filter(r=>(r.o.sys||0)>0),[vn(g.nA)+' outlet'].concat(g.est?[pct(g.sys/g.est)+' est.']:[]))}
+   ${vbox('Pass',g.pay,g.rows.filter(r=>r.met),[vn(g.ok)+' outlet'].concat(g.est?[pct(g.pay/g.est)+' est.']:[]))}</div></div></div>
   ${s.capped!=null&&!personOn()?'<div class="cap red">Pass đã chặn ở trần '+esc(qty(s.capped,s.unit))+'</div>':''}
   ${s.type==='Display'?`<div class="legend" style="gap:14px;flex-wrap:wrap"><span>Đủ két <b class="link" style="color:var(--ink)" data-h="${act(()=>openList(s.name+' · đủ két',g.rows.filter(r=>r.o.met)))}">${vn(g.rows.filter(r=>r.o.met).length)}</b>/${vn(g.n)}</span><span>Đúng tiến độ ảnh <b class="link" style="color:var(--ink)" data-h="${act(()=>openList(s.name+' · đúng tiến độ',g.rows.filter(r=>r.track)))}">${vn(g.track)}</b>/${vn(g.n)}</span></div>`:''}
   <div style="flex:none"><div class="sec-t"><span>OUTLET SẮP PASS · chốt tuần này</span><span class="mute" style="font-weight:500">${vn(g.n-g.ok)} chưa Pass</span></div>
