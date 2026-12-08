@@ -29,7 +29,11 @@ const OMAP=get('outlet_map')||{};
    08/12 (anh Thịnh): Mass Display (Buy & Display Small Outlet, 10/20 thùng HVN → 1/2 thùng BVN/tháng) là WR, A3, Display;
    wir-core.js nhận ra theo tên (isMass), không cần "Winning Rural" trong tên. Số lấy từ file export anh upload.
    Anh chốt 08/12: chiller 1.6L có chạy ở S27; Banquet 137216 "S27-banquet inhome" tính là WR (A4); Signage = A2; Tặng bia chính quyền = A4. */
-const ITEMS=get('wr_items')||[],BUDG=get('wr_budget')||[],HIST=get('promo_hist')||[];
+/* Mass Display: luôn có 1 dòng trong "scheme chưa có dữ liệu" cho tới khi file export có scheme Mass Display (C.isMass).
+   Chỉ ghi tên, 4A, loại ở đây (file này không mã hoá); số chia, budget, outlet để trong data.enc. */
+const MASS_ITEM={key:'mass',mass:true,name:'Mass Display 10/20 thùng HVN + 1/2 thùng BVN/tháng',a:'A3',type:'Display',S:['S27','S15'],
+ period:'02/11/2026 – 30/06/2027',via:'Promotion Online (Trade · Buy & Display Small Outlet)',note:'Chưa có file export Promotion Online. Upload file export có scheme Mass Display thì dòng này tự chuyển thành scheme có số.'};
+const ITEMS=(get('wr_items')||[]).filter(x=>!/mass\s*display/i.test(x.name||'')).concat([MASS_ITEM]),BUDG=get('wr_budget')||[],HIST=get('promo_hist')||[];
 const ASOF=PROMO.asOf||'';
 const TYPES=C.TYPES,AS=['A1','A2','A3','A4'];
 const A_NAME={A1:'Awareness',A2:'Accessibility',A3:'Availability',A4:'Affordability'};
@@ -91,7 +95,7 @@ function aggOf(s,rows){const R=rows.filter(r=>r.s===s);const g={n:R.length,nE:0,
  if(!personOn()&&s.capped!=null)g.pay=s.pay;g.st=status(s,g);return g;}
 function schemesF(rows){const set=new Set(rows.map(r=>r.s));return L.filter(s=>inS(s)&&inA(s)&&(set.has(s)||(!personOn()&&s.n===0)))
  .sort((a,b)=>AS.indexOf(a.A)-AS.indexOf(b.A)||TYPES.indexOf(a.type)-TYPES.indexOf(b.type)||(a.S<b.S?-1:a.S>b.S?1:0)||(a.t0<b.t0?-1:1));}
-const hasData=it=>it.codes&&it.codes.some(c=>SCH.has(c));
+const hasData=it=>it.mass?L.some(s=>C.isMass(s)&&(F.S==='all'||s.S===F.S)):!!(it.codes&&it.codes.some(c=>SCH.has(c)));
 /* S của hạng mục: chuỗi hoặc mảng (ví dụ display tại gia áp cả S15 và S27) */
 const itemS=x=>[].concat(x.S||'S27');
 const ndList=()=>ITEMS.filter(x=>!hasData(x)&&(F.S==='all'||itemS(x).includes(F.S))&&(F.A==='all'||x.a===F.A)).sort((p,q)=>AS.indexOf(p.a)-AS.indexOf(q.a)||TYPES.indexOf(p.type)-TYPES.indexOf(q.type));
