@@ -12,7 +12,7 @@ const TYPES=['Sell-in','Sell-out','Display','Khác'];
 /* loại đã xác nhận với anh Thịnh; code mới thì đoán theo chữ, người upload sửa được */
 const DEFAULT_TYPE={'136235':'Sell-in','136572':'Sell-in','136568':'Display',
  '137167':'Sell-in','137169':'Sell-in','137760':'Sell-in','137761':'Sell-in','136471':'Sell-in',
- '137465':'Sell-out','137466':'Sell-out','137481':'Sell-out','137540':'Sell-out','136473':'Display'};
+ '137465':'Sell-out','137466':'Sell-out','137481':'Sell-out','137540':'Sell-out','136473':'Display','137216':'Display'};
 
 const str=v=>v==null?'':String(v).trim();
 /* đọc 1 con số dạng chữ: "1,180" "1.000.000" "1.5" "1,5" "-3" */
@@ -208,7 +208,7 @@ function asOfFromName(n,year){const b=String(n||'').replace(/\.(xlsx|xlsm|xls)$/
 /* ---------- 4A (anh Thịnh duyệt 07/12: TIP 4k/8k = A3) ---------- */
 const AS=['A1','A2','A3','A4'];
 const DEFAULT_A={'136235':'A3','136572':'A3','136568':'A3','137167':'A3','137169':'A3','137760':'A3','137761':'A3','136471':'A3','136473':'A3',
- '137465':'A4','137466':'A4','137481':'A4','137540':'A4'};
+ '137465':'A4','137466':'A4','137481':'A4','137540':'A4','137216':'A4'};
 /* code chưa có trong bảng: Sell-out → A4, còn lại → A3, đánh dấu guess để báo Issues */
 function aOf(sc,amap){const m=(amap&&amap[sc.code])||DEFAULT_A[sc.code];if(m&&AS.includes(m))return {a:m,guess:false};
  return {a:sc.type==='Sell-out'?'A4':'A3',guess:true};}

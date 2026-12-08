@@ -25,7 +25,8 @@ const OMAP=get('outlet_map')||{};
    08/12: wr_items có 1 hạng mục: TOFT 1 thùng BIX + 1 chiller 1.6L (mail 17/11 mục 2 "Ct A4"), chưa tạo trên Promotion Online.
    08/12 (anh Thịnh): hạng mục thuộc Winning Rural nhưng không có target / không chạy Promotion Online (brewery tour, signage, TPO,
    taskforce, retailer engagement, banquet, mini banquet, tài trợ bia trưởng nhóm, tặng bia chính quyền) cũng đưa vào wr_items → dòng đỏ.
-   Trường via = kênh chạy thay cho Promotion Online. */
+   Trường via = kênh chạy thay cho Promotion Online.
+   Anh chốt 08/12: chiller 1.6L có chạy ở S27; Banquet 137216 "S27-banquet inhome" tính là WR (A4); Signage = A2; Tặng bia chính quyền = A4. */
 const ITEMS=get('wr_items')||[],BUDG=get('wr_budget')||[],HIST=get('promo_hist')||[];
 const ASOF=PROMO.asOf||'';
 const TYPES=C.TYPES,AS=['A1','A2','A3','A4'];
