@@ -10,7 +10,6 @@ const $=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=nul
 const vn=n=>n==null?'–':Number(n).toLocaleString('vi-VN');
 const two=n=>String(n).padStart(2,'0');
 const stamp=d=>two(d.getDate())+'/'+two(d.getMonth()+1)+' '+two(d.getHours())+':'+two(d.getMinutes());
-const short=k=>String(k||'').replace(/^VA\d+[-_ ]*/,'').replace(/^(LME|TME)[-_ ]*/i,'').replace(/^S\d{2}[-_ ]*/i,'').replace(/^(LME|TME)[-_ ]*/i,'').replace(/^Win+ing Rural[-_ ]*/i,'').replace(/\s*\([^()]*\d{1,2}\/\d{1,2}[^()]*\)\s*/g,' ').replace(/,?\s*(prolong|kéo dài).*$/i,'').trim();
 const tick=()=>new Promise(r=>setTimeout(r,30));
 
 function header(){
@@ -50,12 +49,13 @@ function preview(m,out){
  const all=[];out.forEach(o=>o.schemes.forEach(s=>all.push(s)));
  const yr=new Date().getFullYear();let as=null;for(const o of out){as=C.asOfFromName(o.file.name,yr);if(as)break;}
  const d0=new Date();const todayIso=d0.getFullYear()+'-'+two(d0.getMonth()+1)+'-'+two(d0.getDate());
+ const names={};all.forEach(s=>{names[s.code]=C.nameOf(s,old.names);});
  const choice={},choiceA={};all.forEach(s=>{choice[s.code]=C.typeOf(s,old.map);choiceA[s.code]=C.aOf(Object.assign({},s,{type:choice[s.code]}),old.amap).a;});
  const wrap=$('div');const top=$('div','uptop');
  const dl=$('label','update');dl.append($('span',null,'Số liệu đến ngày'));const di=$('input');di.type='date';di.value=as||todayIso;dl.appendChild(di);
  if(!as)di.style.borderColor='#B42318';
  top.append($('p','upnote'+(as?'':' uperr'),(as?'Ngày đoán từ cuối tên file (ví dụ _7.12), kiểm lại trước khi áp dụng. ':'Không đoán được ngày từ tên file: nhập ngày số liệu ở ô bên phải. ')+'Scheme có trong file sẽ thay bằng số mới, scheme khác giữ nguyên. Loại scheme đã đoán sẵn, sửa được nếu sai.'),dl);
- const tb=$('table','uptb');tb.innerHTML='<thead><tr><th>File</th><th>Code</th><th>S</th><th>Scheme</th><th>Loại</th><th>4A</th><th>Timing</th><th class="n">Outlet</th><th class="n">Đạt</th><th class="n">Chi theo luật</th><th></th></tr></thead>';
+ const tb=$('table','uptb');tb.innerHTML='<thead><tr><th>File</th><th>Code</th><th>S</th><th>Tên hiển thị</th><th>Loại</th><th>4A</th><th>Timing</th><th class="n">Outlet tham gia</th><th class="n">Pass</th><th class="n">Giá trị Pass</th><th></th></tr></thead>';
  const body=$('tbody');tb.appendChild(body);
  const rowsUI=[];
  function draw(){body.replaceChildren();const asOf=di.value||todayIso;
@@ -66,8 +66,10 @@ function preview(m,out){
    const tdT=$('td');tdT.appendChild(sel);
    const selA=$('select');C.AS.forEach(a=>selA.appendChild(new Option(a,a)));selA.value=choiceA[s.code];selA.onchange=()=>{choiceA[s.code]=selA.value;};selA.setAttribute('aria-label','4A của '+s.code);
    const tdA=$('td');tdA.appendChild(selA);
+   const tdN=$('td');const inN=$('input','upname');inN.value=names[s.code];inN.setAttribute('aria-label','Tên hiển thị của '+s.code);inN.oninput=()=>{names[s.code]=inN.value;};inN.onchange=()=>{if(!inN.value.trim()){names[s.code]=C.suggestName(s);inN.value=names[s.code];}};
+   tdN.append(inN,$('span','upkind',C.shortKind(s.kind)));
    const isNew=!(old.schemes||[]).some(x=>x.code===s.code);
-   tr.append($('td',null,o.file.name),$('td','mono',s.code),$('td',null,s.S),$('td',null,short(s.kind)),tdT,tdA,$('td',null,s.timingText),$('td','n',vn(r.n)),$('td','n',vn(r.nOk)),$('td','n',(r.unit==='đ'?vn(r.pay)+' đ':vn(r.pay)+' '+r.unit)+(r.capped!=null?' (đã chặn ở trần)':'')),$('td','mut',(isNew?'mới':'thay số')+(s.sheet&&s.sheet!==s.code?' · sheet '+s.sheet:'')));
+   tr.append($('td',null,o.file.name),$('td','mono',s.code),$('td',null,s.S),tdN,tdT,tdA,$('td',null,s.timingText),$('td','n',vn(r.n)),$('td','n',vn(r.nOk)),$('td','n',(r.unit==='đ'?vn(r.pay)+' đ':vn(r.pay)+' '+r.unit)+(r.capped!=null?' (đã chặn ở trần)':'')),$('td','mut',(isNew?'mới':'thay số')+(s.sheet&&s.sheet!==s.code?' · sheet '+s.sheet:'')));
    body.appendChild(tr);}));}
  di.onchange=draw;draw();
  const msg=$('p','upmsg');const act=$('div','upact');const tok=getTok();
@@ -80,7 +82,7 @@ function preview(m,out){
   try{let token=null;if(push){token=getTok()||await askTok();if(!token){bLocal.disabled=bAll.disabled=false;return;}}
    const asOf=di.value;if(!/^\d{4}-\d{2}-\d{2}$/.test(asOf))throw new Error('Ngày số liệu không hợp lệ');
    msg.className='upmsg';msg.textContent='Đang tính lại…';await tick();
-   const res=await build(out,choice,asOf,choiceA);
+   const res=await build(out,choice,asOf,choiceA,names);
    msg.textContent='Đang mã hoá…';await tick();
    const encData=await W.enc(new TextEncoder().encode(JSON.stringify(res.B)));
    const pend=Object.entries(W.localFiles||{}).filter(([k])=>res.B.files[k]).map(([url,bin])=>({url,path:res.B.files[url],bin})).concat(res.srcs);
@@ -92,7 +94,7 @@ function preview(m,out){
   }catch(e){console.error(e);msg.className='upmsg uperr';msg.textContent=e.message||String(e);bLocal.disabled=bAll.disabled=false;}};
  bLocal.onclick=()=>run(false);bAll.onclick=()=>run(true);}
 
-async function build(out,choice,asOf,choiceA){
+async function build(out,choice,asOf,choiceA,names){
  const B=JSON.parse(JSON.stringify(W.B));const D=B.data;
  const parsed=[];const files=[];const srcs=[];
  for(const o of out){const ok=o.schemes.filter(s=>!s.errors.length);if(!ok.length)continue;
@@ -102,13 +104,14 @@ async function build(out,choice,asOf,choiceA){
   ok.forEach(s=>parsed.push(s));}
  const map={};parsed.forEach(s=>{map[s.code]=choice[s.code];});
  D.promo=C.merge(D.promo,parsed,files,asOf,map,W.user||'');
+ const nm={};parsed.forEach(s=>{const v=String((names&&names[s.code])||'').trim();nm[s.code]=v||C.suggestName(s);});D.promo.names=Object.assign({},D.promo.names||{},nm);
  const am={};parsed.forEach(s=>{if(choiceA&&choiceA[s.code])am[s.code]=choiceA[s.code];});D.promo.amap=Object.assign({},D.promo.amap||{},am);
  // bản chụp để so tuần sau (khoá = ngày số liệu)
  D.promo_hist=C.addSnapshot(D.promo_hist,C.snapshot(C.computeAll(D.promo),asOf));
  // file nguồn cũ không còn scheme nào dùng thì bỏ khỏi danh sách tải
  const used=new Set(D.promo.files.map(f=>f.url));Object.keys(B.files).forEach(u=>{if((W.B.data.promo&&W.B.data.promo.files||[]).some(f=>f.url===u)&&!used.has(u))delete B.files[u];});
  const d=new Date();
- const report=D.promo.schemes.filter(s=>parsed.some(p=>p.code===s.code)).map(s=>{const r=C.compute(s,D.promo.map,asOf);return {code:r.code,S:r.S,type:r.type,name:short(r.kind),n:r.n,ok:r.nOk,pay:r.pay,unit:r.unit};});
+ const report=D.promo.schemes.filter(s=>parsed.some(p=>p.code===s.code)).map(s=>{const r=C.compute(s,D.promo.map,asOf);return {code:r.code,S:r.S,type:r.type,name:C.nameOf(r,D.promo.names),n:r.n,ok:r.nOk,pay:r.pay,unit:r.unit};});
  D.meta=Object.assign({},D.meta||{},{rev:Date.now(),updated:stamp(d),by:W.user||'',file:files.map(f=>f.name).join(' + '),asOf,report:null});
  return {B,report,srcs};}
 function rnd(n){const a=new Uint8Array(n);crypto.getRandomValues(a);return Array.from(a,b=>b.toString(16).padStart(2,'0')).join('').slice(0,n*2>32?32:n*2);}
@@ -150,7 +153,7 @@ function b64d(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}
 /* ---- báo kết quả sau khi tải lại ---- */
 function toast(){let rep=null;try{rep=JSON.parse(sessionStorage.getItem('wir_uprep')||'null');sessionStorage.removeItem('wir_uprep');}catch(e){}
  if(!rep||!rep.length)return;const m=modal('Đã cập nhật '+rep.length+' scheme');
- const tb=$('table','uptb');tb.innerHTML='<thead><tr><th>S</th><th>Code</th><th>Loại</th><th>Scheme</th><th class="n">Outlet</th><th class="n">Đạt</th><th class="n">Chi theo luật</th></tr></thead>';
+ const tb=$('table','uptb');tb.innerHTML='<thead><tr><th>S</th><th>Code</th><th>Loại</th><th>Scheme</th><th class="n">Outlet tham gia</th><th class="n">Pass</th><th class="n">Giá trị Pass</th></tr></thead>';
  const b=$('tbody');rep.forEach(r=>{const tr=$('tr');tr.append($('td',null,r.S),$('td','mono',r.code),$('td',null,r.type),$('td',null,r.name),$('td','n',vn(r.n)),$('td','n',vn(r.ok)),$('td','n',r.unit==='đ'?vn(r.pay)+' đ':vn(r.pay)+' '+r.unit));b.appendChild(tr);});
  tb.appendChild(b);const w=$('div','uptw');w.appendChild(tb);m.body.append(w);}
 

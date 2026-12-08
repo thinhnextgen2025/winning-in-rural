@@ -219,12 +219,34 @@ function gapOf(o,sc){const r={k:Math.max(0,(o.eQ||0)-(o.aQ||0)),ph:[],p:0};
  else if(sc.type==='Sell-out'){r.p=o.eG>0?Math.min(1,(o.aG||0)/o.eG):pk;}
  else r.p=pk;
  return r;}
+/* tên hiển thị kiểu business (anh Thịnh duyệt 07/12). Lưu ở promo.names {group: tên}; group mới thì gợi ý theo quy tắc dưới. */
+function shortKind(k){return str(k).replace(/^VA\d+[-_ ]*/,'').replace(/^(LME|TME)[-_ ]*/i,'').replace(/^S\d{2}[-_ ]*/i,'').replace(/^(LME|TME)[-_ ]*/i,'').replace(/^Win+ing Rural[-_ ]*/i,'').replace(/\s*\([^()]*\d{1,2}\/\d{1,2}[^()]*\)\s*/g,' ').replace(/,?\s*(prolong|kéo dài).*$/i,'').replace(/\s+/g,' ').trim();}
+function skuOf(t,pack){t=str(t);const m=/\b(BIX|BXB|BXP|HNK|TGR|LRB)\b/.exec(t);if(m)return m[1];
+ if(/bivina\s*export/i.test(t))return /chai|két|ket/i.test(pack)?'BXB':'BIX';return t;}
+function suggestName(sc){const k=shortKind(sc.kind);const biv=/bix|bxb|bivina/i.test(k);
+ const one=sc.t0&&sc.t1&&sc.t0.slice(0,7)===sc.t1.slice(0,7)?' T'+(+sc.t0.slice(5,7)):'';
+ let m=/chỉ tiêu doanh số\s*([\d.,]+)/i.exec(k);
+ if(m){const v=num(m[1]);const kk=v>=1000?(v/1000)+'K':String(v);
+  const br=/heineken|tiger/i.test(k)?'HNK/Tiger':/larue|bivina|bia vi[eệ]t/i.test(k)?'Larue/Bivina/BV':/hvn/i.test(k)?'all HVN':'';
+  return ('TIP '+kk+' '+br).trim()+one;}
+ m=/tặng\s*(\d+)\s*chiller/i.exec(k);
+ if(m){const n=(/mua\s*(\d+)/i.exec(k)||[])[1]||'1';return 'Distribution '+(biv?'Bivina '+n+' két BIX/BXB':n+' két')+' + '+m[1]+' chiller';}
+ m=/trưng bày\s*(\d+)\s*(két|thùng)/i.exec(k);
+ if(m){const g=/tặng\s*(\d+)\s*thùng\s*([A-Za-z]{2,4})?/i.exec(k);
+  return 'Display '+m[1]+' két'+(biv?' Bivina':'')+(g?' + '+g[1]+' thùng'+(g[2]?' '+g[2].toUpperCase():'')+(/mỗi tháng/i.test(k)?'/tháng':''):'');}
+ const gift=(n,u)=>n+' '+u+(u==='lon'&&biv?' BIX':'');
+ m=/uống\s*(\d+)\s*(chai|lon)\s*(.+?)\s*(?:tại quán\s*)?tặng\s*(\d+)\s*(lon|ly|chai)/i.exec(k);
+ if(m)return 'TONT '+m[1]+' '+m[2]+' '+skuOf(m[3],m[2])+' + '+gift(m[4],m[5].toLowerCase());
+ m=/mua\s*(\d+)\s*(két|ket|thùng)\s*(.+?)\s*tặng\s*(\d+)\s*(lon|ly|chai)/i.exec(k);
+ if(m){const u=/thùng/i.test(m[2])?'thùng':'két';return 'TOFT '+m[1]+' '+u+' '+skuOf(m[3],u)+' + '+gift(m[4],m[5].toLowerCase());}
+ return k||sc.code;}
+function nameOf(sc,names){return (names&&str(names[sc.code]))||suggestName(sc);}
 /* bản chụp gọn để so tuần sau: theo scheme × outlet [đạt, actual két, số tháng ảnh X, chi] */
 function snapshot(list,asOf){const sch={};(list||[]).forEach(sc=>{const o={};(sc.outlets||[]).forEach(x=>{o[x.oid]=[(sc.type==='Display'?x.okAll:x.met)?1:0,x.aQ||0,x.phMN||0,x.pay||0];});
  sch[sc.code]={S:sc.S,type:sc.type,unit:sc.unit,n:sc.n,ok:sc.nOk,pay:sc.pay,o};});return {asOf:asOf||'',sch};}
 function addSnapshot(hist,snap){const H=(hist||[]).filter(h=>h.asOf!==snap.asOf);H.push(snap);H.sort((a,b)=>a.asOf<b.asOf?-1:1);return H.slice(-26);}
 
-const API={TYPES,DEFAULT_TYPE,AS,DEFAULT_A,aOf,gapOf,snapshot,addSnapshot,num,qty,parseSheet,parseWorkbook,guessType,typeOf,compute,issues,merge,months,budgetOf,asOfFromName,
+const API={TYPES,DEFAULT_TYPE,AS,DEFAULT_A,aOf,suggestName,nameOf,shortKind,gapOf,snapshot,addSnapshot,num,qty,parseSheet,parseWorkbook,guessType,typeOf,compute,issues,merge,months,budgetOf,asOfFromName,
  computeAll:(promo)=>((promo&&promo.schemes)||[]).map(s=>compute(s,promo.map,promo.asOf))};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;
 if(typeof window!=='undefined'){window.PromoCore=API;if(window.__wirStart){const f=window.__wirStart;window.__wirStart=null;f();}}
