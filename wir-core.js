@@ -103,7 +103,11 @@ function parseSheet(name,rows,fileName,merges){
 function parseWorkbook(sheets,fileName){return sheets.map(s=>parseSheet(s.name,s.rows,fileName,s.merges)).filter(s=>!s.errors.length||s.kind||s.timingText);}
 
 /* ---------- phân loại ---------- */
+/* Mass Display (Buy & Display Small Outlet, Trade 05/11): mua 10/20 thùng HVN + trưng bày cây, nhận 1/2 thùng BVN/tháng.
+   Anh Thịnh 08/12: đưa vào Winning in Rural, xếp A3, loại Display, kể cả khi tên trên Promotion Online không có "Winning Rural". */
+function isMass(sc){return /mass\s*display|small\s*outlet/i.test(str(sc.kind)+' '+str(sc.objective)+' '+str(sc.sheet));}
 function guessType(sc){const t=(sc.kind+' '+sc.objective).toLowerCase();
+ if(isMass(sc))return 'Display';
  if(/trưng bày|chụp hình|display/.test(t)||sc.photoForm)return 'Display';
  if(/chỉ tiêu doanh số|target|chiller/.test(t))return 'Sell-in';
  if(/uống|tặng\s*\d*\s*(lon|ly|chai)|sampling|\btme\b|sell.?out/.test(t))return 'Sell-out';
@@ -211,6 +215,7 @@ const DEFAULT_A={'136235':'A3','136572':'A3','136568':'A3','137167':'A3','137169
  '137465':'A4','137466':'A4','137481':'A4','137540':'A4','137216':'A4'};
 /* code chưa có trong bảng: Sell-out → A4, còn lại → A3, đánh dấu guess để báo Issues */
 function aOf(sc,amap){const m=(amap&&amap[sc.code])||DEFAULT_A[sc.code];if(m&&AS.includes(m))return {a:m,guess:false};
+ if(isMass(sc))return {a:'A3',guess:false};
  return {a:sc.type==='Sell-out'?'A4':'A3',guess:true};}
 /* outlet còn thiếu gì để đạt: số két thiếu, các tháng thiếu ảnh (display), tỷ lệ tiến độ 0–1 */
 function gapOf(o,sc){const r={k:Math.max(0,(o.eQ||0)-(o.aQ||0)),ph:[],p:0};
@@ -224,6 +229,8 @@ function shortKind(k){return str(k).replace(/^VA\d+[-_ ]*/,'').replace(/^(LME|TM
 function skuOf(t,pack){t=str(t);const m=/\b(BIX|BXB|BXP|HNK|TGR|LRB)\b/.exec(t);if(m)return m[1];
  if(/bivina\s*export/i.test(t))return /chai|két|ket/i.test(pack)?'BXB':'BIX';return t;}
 function suggestName(sc){const k=shortKind(sc.kind);const biv=/bix|bxb|bivina/i.test(k);
+ if(isMass(sc)){const n=(/(\d+)\s*(?:thùng|két|ket)/i.exec(k)||/mua\s*(\d+)/i.exec(k)||[])[1];const g=(/(?:nhận|tặng)\s*(\d+)\s*thùng/i.exec(k)||[])[1];
+  return 'Mass Display'+(n?' '+n+' thùng HVN':'')+(g?' + '+g+' thùng BVN/tháng':'');}
  const one=sc.t0&&sc.t1&&sc.t0.slice(0,7)===sc.t1.slice(0,7)?' T'+(+sc.t0.slice(5,7)):'';
  let m=/chỉ tiêu doanh số\s*([\d.,]+)/i.exec(k);
  if(m){const v=num(m[1]);const kk=v>=1000?(v/1000)+'K':String(v);
@@ -246,7 +253,7 @@ function snapshot(list,asOf){const sch={};(list||[]).forEach(sc=>{const o={};(sc
  sch[sc.code]={S:sc.S,type:sc.type,unit:sc.unit,n:sc.n,ok:sc.nOk,pay:sc.pay,o};});return {asOf:asOf||'',sch};}
 function addSnapshot(hist,snap){const H=(hist||[]).filter(h=>h.asOf!==snap.asOf);H.push(snap);H.sort((a,b)=>a.asOf<b.asOf?-1:1);return H.slice(-26);}
 
-const API={TYPES,DEFAULT_TYPE,AS,DEFAULT_A,aOf,suggestName,nameOf,shortKind,gapOf,snapshot,addSnapshot,num,qty,parseSheet,parseWorkbook,guessType,typeOf,compute,issues,merge,months,budgetOf,asOfFromName,
+const API={isMass,TYPES,DEFAULT_TYPE,AS,DEFAULT_A,aOf,suggestName,nameOf,shortKind,gapOf,snapshot,addSnapshot,num,qty,parseSheet,parseWorkbook,guessType,typeOf,compute,issues,merge,months,budgetOf,asOfFromName,
  computeAll:(promo)=>((promo&&promo.schemes)||[]).map(s=>compute(s,promo.map,promo.asOf))};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;
 if(typeof window!=='undefined'){window.PromoCore=API;if(window.__wirStart){const f=window.__wirStart;window.__wirStart=null;f();}}

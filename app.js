@@ -26,6 +26,8 @@ const OMAP=get('outlet_map')||{};
    08/12 (anh Thịnh): hạng mục thuộc Winning Rural nhưng không có target / không chạy Promotion Online (brewery tour, signage, TPO,
    taskforce, retailer engagement, banquet, mini banquet, tài trợ bia trưởng nhóm, tặng bia chính quyền) cũng đưa vào wr_items → dòng đỏ.
    Trường via = kênh chạy thay cho Promotion Online.
+   08/12 (anh Thịnh): Mass Display (Buy & Display Small Outlet, 10/20 thùng HVN → 1/2 thùng BVN/tháng) là WR, A3, Display;
+   wir-core.js nhận ra theo tên (isMass), không cần "Winning Rural" trong tên. Số lấy từ file export anh upload.
    Anh chốt 08/12: chiller 1.6L có chạy ở S27; Banquet 137216 "S27-banquet inhome" tính là WR (A4); Signage = A2; Tặng bia chính quyền = A4. */
 const ITEMS=get('wr_items')||[],BUDG=get('wr_budget')||[],HIST=get('promo_hist')||[];
 const ASOF=PROMO.asOf||'';
