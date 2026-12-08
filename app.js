@@ -34,8 +34,6 @@ const vn=n=>n==null||isNaN(n)?'–':Math.round(n).toLocaleString('de-DE');
 const d1=x=>(Math.round(x*10)/10).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1});
 const d2=x=>(Math.round(x*100)/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
 const money=v=>v==null?'–':Math.abs(v)>=1e9?d2(v/1e9)+' tỷ đ':Math.abs(v)>=1e6?d1(v/1e6)+' tr đ':v>0?vn(v/1e3)+' nghìn đ':'0 đ';
-/* số lớn tách phần số và phần đơn vị (đơn vị in nhỏ) */
-const moneyP=v=>Math.abs(v)>=1e9?[d2(v/1e9),'tỷ đ']:Math.abs(v)>=1e6?[d1(v/1e6),'tr đ']:[vn(v),'đ'];
 const qty=(v,u)=>u==='đ'?money(v):vn(v)+' '+u;
 const pct=x=>x==null||isNaN(x)||!isFinite(x)?'–':Math.round(x*100)+'%';
 const ddmm=iso=>iso?iso.slice(8,10)+'/'+iso.slice(5,7):'–';
@@ -82,8 +80,8 @@ const inP=r=>(!F.ss||(F.ss==='__none'?!r.ss:r.ss===F.ss))&&(!F.sr||r.sr===F.sr);
 const inA=r=>F.A==='all'||r.A===F.A;
 const rowsF=()=>ROWS.filter(r=>inS(r)&&inP(r)&&inA(r));
 const personOn=()=>!!(F.ss||F.sr);
-function aggOf(s,rows){const R=rows.filter(r=>r.s===s);const g={n:R.length,sold:0,ok:0,track:0,pay:0,est:0,sys:0,rows:R};
- R.forEach(r=>{if(r.sold)g.sold++;if(r.met)g.ok++;if(r.track)g.track++;g.pay+=r.pay;g.est+=r.est;g.sys+=r.o.sys||0;});
+function aggOf(s,rows){const R=rows.filter(r=>r.s===s);const g={n:R.length,nE:0,nA:0,sold:0,ok:0,track:0,pay:0,est:0,sys:0,rows:R};
+ R.forEach(r=>{if(r.est>0)g.nE++;if((r.o.sys||0)>0)g.nA++;if(r.sold)g.sold++;if(r.met)g.ok++;if(r.track)g.track++;g.pay+=r.pay;g.est+=r.est;g.sys+=r.o.sys||0;});
  if(!personOn()&&s.capped!=null)g.pay=s.pay;g.st=status(s,g);return g;}
 function schemesF(rows){const set=new Set(rows.map(r=>r.s));return L.filter(s=>inS(s)&&inA(s)&&(set.has(s)||(!personOn()&&s.n===0)))
  .sort((a,b)=>AS.indexOf(a.A)-AS.indexOf(b.A)||TYPES.indexOf(a.type)-TYPES.indexOf(b.type)||(a.S<b.S?-1:a.S>b.S?1:0)||(a.t0<b.t0?-1:1));}
@@ -150,8 +148,8 @@ const OCOLS=[
  {k:'oid',l:'Mã outlet'},{k:'name',l:'Outlet',x:r=>r.o.name},{k:'S',l:'S'},{k:'ss',l:'SS/SE',x:r=>r.ss||'Chưa gắn'},{k:'sr',l:'SR/DSM',x:r=>r.sr||'Chưa gắn'},
  {k:'dist',l:'NPP',x:r=>r.o.dist},{k:'code',l:'Code',x:r=>r.s.code},{k:'sch',l:'Scheme',x:r=>r.s.name},{k:'type',l:'Loại',x:r=>r.s.type},{k:'A',l:'4A',x:r=>r.s.A},
  {k:'eS',l:'Estimate két (chuỗi)',x:r=>r.o.eS},{k:'eQ',l:'Estimate két',x:r=>r.o.eQ},{k:'aS',l:'Actual két (chuỗi)',x:r=>r.o.aS},{k:'aQ',l:'Actual két',x:r=>r.o.aQ},
- {k:'eG',l:'Estimate',x:r=>r.o.eG},{k:'unit',l:'Đơn vị',x:r=>r.s.unit},{k:'act',l:'Active',x:r=>r.sold?'Có':'Không'},{k:'pass',l:'Pass',x:r=>r.met?'Có':'Không'},
- {k:'pay',l:'Giá trị Pass',x:r=>r.pay},{k:'sys',l:'Actual',x:r=>r.o.sys},
+ {k:'act',l:'Active',x:r=>r.sold?'Có':'Không'},
+ {k:'eG',l:'Estimate',x:r=>r.o.eG},{k:'sys',l:'Actual',x:r=>r.o.sys},{k:'pass',l:'Pass',x:r=>r.met?'Có':'Không'},{k:'pay',l:'Giá trị Pass',x:r=>r.pay},{k:'unit',l:'Đơn vị',x:r=>r.s.unit},
  {k:'ph',l:'Tháng có ảnh X',x:r=>(r.o.phM||[]).join(', ')},{k:'miss',l:'Còn thiếu',x:r=>missTxt(r)},{k:'st',l:'Trạng thái',x:r=>rowStatus(r)}];
 /* bảng có lọc từng cột + sắp xếp + tải Excel */
 function table(host,cols,rows,opt){opt=opt||{};const flt={};let sk=null,sd=1;
@@ -189,37 +187,38 @@ const listCols=multi=>[
 
 /* ---------- TAB 1 · hàng KPI ---------- */
 /* cộng theo đơn vị; số lớn = đ nếu bộ lọc có scheme trả đ, không thì đơn vị có nhiều outlet tham gia nhất */
-function unitSplit(list,G,key){const m=new Map(),cnt=new Map();list.forEach(s=>{const g=G.get(s);m.set(s.unit,(m.get(s.unit)||0)+(g[key]||0));cnt.set(s.unit,(cnt.get(s.unit)||0)+g.n);});
- let big=null;if(cnt.get('đ'))big='đ';else{let bn=-1;cnt.forEach((n,u)=>{if(n>bn){bn=n;big=u;}});}
- const rest=[...m.entries()].filter(([u,v])=>u!==big&&v>0).map(([u,v])=>vn(v)+' '+u).join(' · ');
- return {big,v:big?m.get(big)||0:0,rest};}
-function bigHtml(v,u){if(u==='đ'){const [a,b]=moneyP(v);return `${a}<small> ${b}</small>`;}return `${vn(v)}<small> ${esc(u)}</small>`;}
+/* 4 thẻ = 2 khối. Mỗi thẻ: số outlet + budget. Budget: đ là số chính, đơn vị quà ở dòng nhỏ; không có đ thì lấy đơn vị có nhiều outlet nhất. */
+function sumUnits(list,G,key){const m=new Map();list.forEach(s=>m.set(s.unit,(m.get(s.unit)||0)+(G.get(s)[key]||0)));return m;}
+function mainUnit(list,G){const c=new Map();list.forEach(s=>c.set(s.unit,(c.get(s.unit)||0)+G.get(s).n));if(c.get('đ'))return 'đ';let b=null,bn=-1;c.forEach((n,u)=>{if(n>bn){bn=n;b=u;}});return b;}
+function budHtml(m,big,h,extra){const v=m.get(big)||0;const rest=[...m.entries()].filter(([u,x])=>u!==big&&x>0).map(([u,x])=>vn(x)+' '+u).join(' · ');
+ return `<div class="kbud"><b class="link" data-h="${h}">${big?esc(qty(v,big)):'–'}</b>${extra?` <small>${extra}</small>`:''}</div><div class="kunits" title="${esc(rest)}">${rest?'+ '+esc(rest):'&nbsp;'}</div>`;}
 function r1(rows,list){
- const n=rows.length,uo=new Set(rows.map(r=>r.oid)).size,sold=rows.filter(r=>r.sold).length,ok=rows.filter(r=>r.met).length;
- const G=new Map(list.map(s=>[s,aggOf(s,rows)]));
- const E=unitSplit(list,G,'est'),Pa=unitSplit(list,G,'pay');Pa.big=E.big;Pa.v=0;
- { const m=new Map();list.forEach(s=>m.set(s.unit,(m.get(s.unit)||0)+G.get(s).pay));Pa.v=m.get(E.big)||0;
-   Pa.rest=[...m.entries()].filter(([u,v])=>u!==E.big&&v>0).map(([u,v])=>vn(v)+' '+u).join(' · '); }
- let pv=null;if(PREV){const PR=PROWS.filter(r=>(F.S==='all'||r.S===F.S)&&inP(r)&&inA(r));
-  pv={n:PR.length,sold:PR.filter(r=>r.aQ>0).length,ok:PR.filter(r=>r.met).length,pay:PR.filter(r=>r.unit===E.big).reduce((a,r)=>a+r.pay,0)};}
- const dl=(cur,k,f)=>{if(!pv||pv[k]==null)return 'tuần trước: chưa có';const d=cur-pv[k];return `tuần trước: <span class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${(f||vn)(Math.abs(d))}</span>`;};
+ const n=rows.length,uo=new Set(rows.map(r=>r.oid)).size;
+ const R_act=rows.filter(r=>r.sold),R_est=rows.filter(r=>r.est>0),R_av=rows.filter(r=>(r.o.sys||0)>0),R_ok=rows.filter(r=>r.met);
+ const G=new Map(list.map(s=>[s,aggOf(s,rows)]));const big=mainUnit(list,G);
+ const mE=sumUnits(list,G,'est'),mA=sumUnits(list,G,'sys'),mP=sumUnits(list,G,'pay');
+ let pv=null;if(PREV){const PR=PROWS.filter(r=>(F.S==='all'||r.S===F.S)&&inP(r)&&inA(r));pv={n:PR.length,sold:PR.filter(r=>r.aQ>0).length,ok:PR.filter(r=>r.met).length};}
+ const dl=(cur,k)=>{if(!pv)return '';const d=cur-pv[k];return `<span class="kdl ${d>=0?'up':'dn'}" title="so với ${dmy(PREV.asOf)}">${d>=0?'▲':'▼'} ${vn(Math.abs(d))}</span>`;};
  const open=(t,R)=>act(()=>openList(t,R));
- const none=!n;const big=(v,u)=>none?'<span class="mute">–</span>':bigHtml(v,u);
+ const pE=mE.get(big)||0,pP=mP.get(big)||0,pA=mA.get(big)||0;
+ const card=(lab,cnt,pc,R,sub,bud,k)=>`<div class="card kpi"><div class="klab">${lab}${k?dl(cnt,k):''}</div>
+  <div class="kbig"><span class="link" data-h="${open(lab,R)}">${n?vn(cnt):'–'}</span>${pc!=null&&n?` <small>${pct(pc)}</small>`:''}</div>${sub?`<div class="ksub">${sub}</div>`:''}${bud}</div>`;
  $('r1').innerHTML=`
-  <div class="card kpi"><div class="klab">Outlet tham gia</div><div class="kbig"><span class="link" data-h="${open('Outlet tham gia',rows)}">${vn(n)}</span></div>
-   <div class="ksub">${vn(uo)} outlet khác nhau · ${list.filter(s=>G.get(s).n).length} scheme</div><div class="delta">${dl(n,'n')}</div></div>
-  <div class="card kpi"><div class="klab">Estimate</div><div class="kbig"><span class="link" data-h="${open('Estimate · outlet tham gia',rows)}">${big(E.v,E.big)}</span></div>
-   <div class="ksub wrap">${E.rest?'+ '+esc(E.rest):'&nbsp;'}</div><div class="delta">tuần trước: ${pv?'–':'chưa có'}</div></div>
-  <div class="card kpi"><div class="klab">Active</div><div class="kbig"><span class="link" data-h="${open('Active',rows.filter(r=>r.sold))}">${vn(sold)}</span> <small>${n?pct(sold/n):''}</small></div>
-   <span class="meter" style="height:6px"><i style="width:${n?sold/n*100:0}%"></i></span><div class="delta">${dl(sold,'sold')}</div></div>
-  <div class="card kpi"><div class="klab">Pass</div><div class="kbig"><span class="link" data-h="${open('Pass',rows.filter(r=>r.met))}">${vn(ok)}</span> <small>${n?pct(ok/n):''}</small></div>
-   <div class="ksub wrap"><b class="link" style="color:var(--ink)" data-h="${open('Pass',rows.filter(r=>r.pay>0))}">${none?'–':esc(qty(Pa.v,Pa.big))}</b>${Pa.rest?' + '+esc(Pa.rest):''}</div><div class="delta">${dl(ok,'ok')}</div></div>`;}
+  <div class="blk"><div class="blkh">Tracking outlet</div><div class="cards">
+   ${card('Outlet tham gia',n,null,rows,`${vn(uo)} outlet khác nhau · ${list.filter(s=>G.get(s).n).length} scheme`,budHtml(mE,big,open('Outlet tham gia',rows)),'n')}
+   ${card('Active',R_act.length,n?R_act.length/n:0,R_act,'',budHtml(mA,big,open('Active',R_act)),'sold')}
+  </div></div>
+  <div class="blk"><div class="blkh">Tiến độ thực thi</div><div class="cards">
+   ${card('Estimate',R_est.length,null,R_est,'',budHtml(mE,big,open('Estimate',R_est)),null)}
+   ${card('Actual',R_av.length,null,R_av,'',budHtml(mA,big,open('Actual',R_av),pE?pct(pA/pE)+' est.':''),null)}
+   ${card('Pass',R_ok.length,n?R_ok.length/n:0,R_ok,'',budHtml(mP,big,open('Pass',rows.filter(r=>r.pay>0)),pE?pct(pP/pE)+' est.':''),'ok')}
+  </div></div>`;}
 
 /* ---------- cây scheme ---------- */
 const FUNC=['#EDF1EE','#ABD8BA','#0B8137'];
 const FW=340;
 function funnel(s,g){const w=FW;const sc=v=>g.n?v/g.n*w:0;
- const t=tip(`<b>${esc(s.name)}</b><div>Outlet tham gia ${vn(g.n)}</div><div>Estimate ${esc(qty(g.est,s.unit))}</div><div>Active ${vn(g.sold)}</div><div>Pass ${vn(g.ok)} · ${pct(g.n?g.ok/g.n:0)}</div>${s.type==='Display'?`<div class="mute">Đúng tiến độ ảnh ${vn(g.track)}</div>`:''}`);
+ const t=tip(`<b>${esc(s.name)}</b><div>Outlet tham gia ${vn(g.n)}</div><div>Active ${vn(g.sold)} · ${pct(g.n?g.sold/g.n:0)}</div><div>Estimate ${vn(g.nE)} · ${esc(qty(g.est,s.unit))}</div><div>Actual ${vn(g.nA)} · ${esc(qty(g.sys,s.unit))}</div><div>Pass ${vn(g.ok)} · ${pct(g.n?g.ok/g.n:0)} · ${esc(qty(g.pay,s.unit))}</div>${s.type==='Display'?`<div class="mute">Đúng tiến độ ảnh ${vn(g.track)}</div>`:''}`);
  return `<svg width="${w}" height="20" data-tt="${t}"><rect x="0" y="4" width="${w}" height="12" rx="3" fill="${FUNC[0]}"/>${g.sold?`<rect x="0" y="4" width="${sc(g.sold)}" height="12" rx="3" fill="${FUNC[1]}"/>`:''}${g.ok?`<rect x="0" y="4" width="${sc(g.ok)}" height="12" rx="3" fill="${FUNC[2]}"/>`:''}
   ${[g.sold,g.ok].filter(v=>v>0&&v<g.n).map(v=>`<rect x="${sc(v)}" y="4" width="2" height="12" fill="#fff"/>`).join('')}</svg>`;}
 const AX0=L.reduce((a,s)=>s.t0&&(!a||s.t0<a)?s.t0:a,null),AX1=L.reduce((a,s)=>s.t1&&(!a||s.t1>a)?s.t1:a,null);
@@ -235,8 +234,8 @@ function tree(rows,list){const nd=ndList();
   <div class="hd"><span>Scheme</span><span>${F.view==='fun'?'':'Thời gian'}</span><span style="text-align:right">Pass / Outlet tham gia</span><span style="text-align:right">Pass</span></div><div class="tb">`;
  let any=false;
  AS.filter(a=>F.A==='all'||F.A===a).forEach(a=>{const Ls=list.filter(s=>s.A===a);any=any||Ls.length>0;
-  const G=Ls.map(s=>aggOf(s,rows));const o=G.reduce((x,g)=>x+g.n,0),d=G.reduce((x,g)=>x+g.ok,0);
-  h+=`<div class="ah${Ls.length?'':' off'}"><span class="a">${a}</span><span class="an">${A_NAME[a]}</span><span class="sum">${Ls.length?`${Ls.length} scheme · Pass <b style="color:var(--ink)">${pct(o?d/o:0)}</b>`:'không có scheme có số'}</span></div>`;
+  const G=Ls.map(s=>aggOf(s,rows));const o=G.reduce((x,g)=>x+g.n,0),d=G.reduce((x,g)=>x+g.ok,0),na=G.reduce((x,g)=>x+g.sold,0);
+  h+=`<div class="ah${Ls.length?'':' off'}"><span class="a">${a}</span><span class="an">${A_NAME[a]}</span><span class="sum">${Ls.length?`${Ls.length} scheme · Active <b style="color:var(--ink)">${pct(o?na/o:0)}</b> · Pass <b style="color:var(--ink)">${pct(o?d/o:0)}</b>`:'không có scheme có số'}</span></div>`;
   Ls.forEach((s,i)=>{const g=G[i];
    h+=`<div class="sr ${F.sel===s.code?'on':''}" data-h="${act(()=>{F.sel=s.code;P={mode:'scheme'};render();})}">
     <span class="nm" title="${esc(s.name)} · #${s.code}">${esc(s.name)}<span class="ty">${s.type}${F.S==='all'?' · '+s.S:''}</span></span>
@@ -267,23 +266,24 @@ function drawPanel(){const el=$('panel');
  const rows=rowsF();const list=schemesF(rows);const s=list.find(x=>x.code===F.sel)||list.find(x=>aggOf(x,rows).n)||list[0];
  if(!s){el.innerHTML='<div class="mute">Không có scheme nào khớp bộ lọc</div>';return;}
  F.sel=s.code;const g=aggOf(s,rows);const k=g.st;
- const near=g.rows.filter(r=>!r.met).sort((a,b)=>b.g.p-a.g.p||(a.g.k-b.g.k)).slice(0,5);
+ const near=g.rows.filter(r=>!r.met).sort((a,b)=>b.g.p-a.g.p||(a.g.k-b.g.k)).slice(0,4);
  const capTxt=(()=>{const b=budgetOfScheme(s);if(b&&b.name){const grp=BUDG.find(x=>'B:'+x.id===b.key);const gp=L.filter(z=>grp.codes.includes(z.code)).reduce((a,z)=>a+z.pay,0);return `Nhóm ${esc(b.name)}: ${esc(qty(gp,'đ'))} / ${esc(qty(b.cap,'đ'))} (${pct(gp/b.cap)})`;}
   if(b)return `${esc(qty(personOn()?g.pay:s.pay,b.unit))} / ${esc(qty(b.cap,b.unit))} (${pct((personOn()?g.pay:s.pay)/b.cap)})`;
   if(s.budget&&s.budget.outlet)return `<span class="gry">không có budget</span> · allocation ${vn(s.budget.outlet)} outlet (đang ${vn(s.n)})`;return '<span class="gry">không có budget</span>';})();
  const fileTxt=(PROMO.files||[]).find(f=>f.name===s.file);
- const estN=s.unit==='đ'?moneyP(g.est):[vn(g.est),s.unit];
- const box=(v,u,lab,h)=>`<div class="link2" data-h="${h}"><b class="tnum">${v}</b><i>${u}</i><span>${lab}</span></div>`;
+ const box=(lab,cnt,pc,R,val,extra)=>`<div class="pbx" data-h="${act(()=>openList(s.name+' · '+lab,R))}"><span class="pl">${lab}</span><b class="tnum">${vn(cnt)}${pc!=null?` <small>${pct(pc)}</small>`:''}</b><i title="${esc(qty(val,s.unit))}">${esc(qty(val,s.unit))}${extra?' · '+extra:''}</i></div>`;
  el.innerHTML=`<div><div class="crumb">${s.S} › ${s.A} ${A_NAME[s.A]} › ${s.type}${s.aGuess?' <span class="red">(4A tạm xếp)</span>':''}</div>
    <div class="ptitle" style="margin-top:4px">${esc(s.name)} <span class="mute" style="font-size:13px;font-weight:600">${s.S}</span></div>
    <div class="pchips"><span class="st ${k}">${ico(k)}${ST[k].n}</span><span class="pc">#${esc(s.code)}</span><span class="pc">${ddmm(s.t0)} → ${ddmm(s.t1)}</span><span class="pc">${s.ended?'đã kết thúc':s.daysLeft!=null?'còn '+s.daysLeft+' ngày':'–'}</span>${personOn()?`<span class="pc">${esc(F.sr||(F.ss==='__none'?'Chưa gắn':F.ss))}</span>`:''}</div></div>
   <details class="more"><summary>Promotion detail</summary><dl class="kv"><dt>Promotion kind</dt><dd>${esc(s.kind)}</dd><dt>Objective</dt><dd>${s.objective&&s.objective.length>2?esc(s.objective):'<span class="red">Trống (file ghi "'+esc(s.objective)+'")</span>'}</dd><dt>Budget</dt><dd>${capTxt}</dd><dt>Số liệu</dt><dd>${dmy(s.asOf)} · ${fileTxt?`<a class="link" data-h="${act(()=>dlSrc(fileTxt))}">${esc(s.file)}</a>`:esc(s.file)}</dd></dl></details>
-  <div class="pst">
-   ${box(vn(g.n),'outlet','Outlet tham gia',act(()=>openList(s.name+' · outlet tham gia',g.rows)))}
-   ${box(estN[0],esc(estN[1]),'Estimate',act(()=>openList(s.name+' · estimate',g.rows)))}
-   ${box(vn(g.sold),pct(g.n?g.sold/g.n:0),'Active',act(()=>openList(s.name+' · Active',g.rows.filter(r=>r.sold))))}
-   ${box(vn(g.ok),pct(g.n?g.ok/g.n:0),'Pass',act(()=>openList(s.name+' · Pass',g.rows.filter(r=>r.met))))}</div>
-  <div class="cap">Estimate <b style="color:var(--ink)">${esc(qty(g.est,s.unit))}</b> · Actual <b style="color:var(--ink)">${esc(qty(g.sys,s.unit))}</b> · Pass <b class="link" style="color:var(--ink)" data-h="${act(()=>openList(s.name+' · Pass',g.rows.filter(r=>r.pay>0)))}">${esc(qty(g.pay,s.unit))}</b>${s.capped!=null&&!personOn()?' <span class="red">· trần '+esc(qty(s.capped,s.unit))+'</span>':''}</div>
+  <div class="pst"><div class="pg"><div class="pgh">Tracking outlet</div><div class="pgb">
+   ${box('Outlet tham gia',g.n,null,g.rows,g.est)}
+   ${box('Active',g.sold,g.n?g.sold/g.n:0,g.rows.filter(r=>r.sold),g.sys)}</div></div>
+   <div class="pg"><div class="pgh">Tiến độ thực thi</div><div class="pgb">
+   ${box('Estimate',g.nE,null,g.rows.filter(r=>r.est>0),g.est)}
+   ${box('Actual',g.nA,null,g.rows.filter(r=>(r.o.sys||0)>0),g.sys,g.est?pct(g.sys/g.est):'')}
+   ${box('Pass',g.ok,g.n?g.ok/g.n:0,g.rows.filter(r=>r.met),g.pay,g.est?pct(g.pay/g.est):'')}</div></div></div>
+  ${s.capped!=null&&!personOn()?'<div class="cap red">Pass đã chặn ở trần '+esc(qty(s.capped,s.unit))+'</div>':''}
   ${s.type==='Display'?`<div class="legend" style="gap:14px;flex-wrap:wrap"><span>Đủ két <b class="link" style="color:var(--ink)" data-h="${act(()=>openList(s.name+' · đủ két',g.rows.filter(r=>r.o.met)))}">${vn(g.rows.filter(r=>r.o.met).length)}</b>/${vn(g.n)}</span><span>Đúng tiến độ ảnh <b class="link" style="color:var(--ink)" data-h="${act(()=>openList(s.name+' · đúng tiến độ',g.rows.filter(r=>r.track)))}">${vn(g.track)}</b>/${vn(g.n)}</span></div>`:''}
   <div style="flex:none"><div class="sec-t"><span>OUTLET SẮP PASS · chốt tuần này</span><span class="mute" style="font-weight:500">${vn(g.n-g.ok)} chưa Pass</span></div>
    ${near.length?near.map(r=>`<div class="ol"><div style="min-width:0"><div class="on1" title="${esc(r.o.name)}">${esc(r.o.name)}</div><div class="on2" title="${esc(r.sr)}">${esc(r.ss||'Chưa gắn SS')}${r.sr?' · '+esc(r.sr):''} · ${esc(r.oid)}</div></div>
