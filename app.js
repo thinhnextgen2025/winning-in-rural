@@ -222,7 +222,7 @@ function r1(rows,list){
   </div></div>`;}
 
 /* ---------- cây scheme ---------- */
-const FUNC=['#E9EEEB','#6BBA88','#0B8137'];
+const FUNC=['#EEF0F2','#C7CDD3','#0B8137'];
 const FW=340;
 function funnel(s,g){const w=FW;const sc=v=>g.n?v/g.n*w:0;
  const t=tip(`<b>${esc(s.name)}</b><div>Outlet tham gia ${vn(g.n)}</div><div>Active ${vn(g.sold)} · ${pct(g.n?g.sold/g.n:0)}</div><div>Estimate ${vn(g.nE)} · ${esc(qty(g.est,s.unit))}</div><div>Actual ${vn(g.nA)} · ${esc(qty(g.sys,s.unit))}</div><div>Pass ${vn(g.ok)} · ${pct(g.n?g.ok/g.n:0)} · ${esc(qty(g.pay,s.unit))}</div>${s.type==='Display'?`<div class="mute">Đúng tiến độ ảnh ${vn(g.track)}</div>`:''}`);
