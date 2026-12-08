@@ -109,7 +109,7 @@ html,body{background:#fff;margin:0}
 /* cây 4A */
 .tree{display:flex;flex-direction:column;min-height:0;flex:1}
 .tree .tb{overflow:auto;flex:1;min-height:0;margin:0 -8px;padding:0 8px}
-.tree .hd,.tree .sr{display:grid;grid-template-columns:380px 340px 170px 1fr;column-gap:16px;align-items:center}
+.tree .hd,.tree .sr{display:grid;grid-template-columns:minmax(0,1fr) 220px 150px 100px;column-gap:16px;align-items:center}
 .tree .hd{height:24px;font-size:11px;color:var(--ink-3);font-weight:600;border-bottom:1px solid var(--line);margin-top:6px}
 .tree .ah{height:30px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);margin-top:2px}
 .tree .ah .a{font-weight:700;font-size:13px}
@@ -260,3 +260,11 @@ table.ot th.srt{cursor:pointer}
 .r1 .kbig{font-size:30px}
 /* 08/12 bố cục: nút cuối khung phải luôn dính đáy, phần giữa cuộn */
 .panel>.pfoot{position:sticky;bottom:-16px;margin:auto -16px -16px;padding:10px 16px 16px;background:inherit;z-index:2}
+
+/* 08/12: tab tracking chia trái/phải 2:1; khung phải xem theo SS/SR/Outlet */
+#tab-track.body{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.bdv{display:flex;flex-direction:column;flex:none;min-height:0}
+.bdv .seg.sm button{height:24px;padding:0 10px!important;font-size:12px}
+.bdf{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-2);margin-bottom:6px}
+.bdh{display:flex;flex-direction:column;min-height:0}
+.bdh .tbw{max-height:420px;min-height:200px}

@@ -228,7 +228,7 @@ function r1(rows,list){
 
 /* ---------- cây scheme ---------- */
 const FUNC=['#EEF0F2','#C7CDD3','#0B8137'];
-const FW=340;
+const FW=220;
 function funnel(s,g){const w=FW;const sc=v=>g.n?v/g.n*w:0;
  const t=tip(`<b>${esc(s.name)}</b><div>Outlet tham gia ${vn(g.n)}</div><div>Active ${vn(g.sold)} · ${pct(g.n?g.sold/g.n:0)}</div><div>Estimate ${vn(g.nE)} · ${esc(qty(g.est,s.unit))}</div><div>Actual ${vn(g.nA)} · ${esc(qty(g.sys,s.unit))}</div><div>Pass ${vn(g.ok)} · ${pct(g.n?g.ok/g.n:0)} · ${esc(qty(g.pay,s.unit))}</div>${s.type==='Display'?`<div class="mute">Đúng tiến độ ảnh ${vn(g.track)}</div>`:''}`);
  return `<svg width="${w}" height="20" data-tt="${t}"><rect x="0" y="4" width="${w}" height="12" rx="3" fill="${FUNC[0]}"/>${g.sold?`<rect x="0" y="4" width="${sc(g.sold)}" height="12" rx="3" fill="${FUNC[1]}"/>`:''}${g.ok?`<rect x="0" y="4" width="${sc(g.ok)}" height="12" rx="3" fill="${FUNC[2]}"/>`:''}
@@ -277,7 +277,7 @@ function drawPanel(){const el=$('panel');
  if(P.mode==='nodata'){ndPanel(el);return;}
  const rows=rowsF();const list=schemesF(rows);const s=list.find(x=>x.code===F.sel)||list.find(x=>aggOf(x,rows).n)||list[0];
  if(!s){el.innerHTML='<div class="mute">Không có scheme nào khớp bộ lọc</div>';return;}
- F.sel=s.code;const g=aggOf(s,rows);const k=g.st;
+ F.sel=s.code;if(PV.code!==s.code){PV.code=s.code;PV.ss=null;}const g=aggOf(s,rows);const k=g.st;
  const near=g.rows.filter(r=>!r.met).sort((a,b)=>b.g.p-a.g.p||(a.g.k-b.g.k)).slice(0,4);
  const capTxt=(()=>{const b=budgetOfScheme(s);if(b&&b.name){const grp=BUDG.find(x=>'B:'+x.id===b.key);const gp=L.filter(z=>grp.codes.includes(z.code)).reduce((a,z)=>a+z.pay,0);return `Nhóm ${esc(b.name)}: ${esc(qty(gp,'đ'))} / ${esc(qty(b.cap,'đ'))} (${pct(gp/b.cap)})`;}
   if(b)return `${esc(qty(personOn()?g.pay:s.pay,b.unit))} / ${esc(qty(b.cap,b.unit))} (${pct((personOn()?g.pay:s.pay)/b.cap)})`;
@@ -298,10 +298,31 @@ function drawPanel(){const el=$('panel');
    ${vbox('Pass',g.pay,g.rows.filter(r=>r.met),[vn(g.ok)+' outlet'].concat(g.est?[pct(g.pay/g.est)+' est.']:[]))}</div></div></div>
   ${s.capped!=null&&!personOn()?'<div class="cap red">Pass đã chặn ở trần '+esc(qty(s.capped,s.unit))+'</div>':''}
   ${s.type==='Display'?`<div class="legend" style="gap:14px;flex-wrap:wrap"><span>Đủ két <b class="link" style="color:var(--ink)" data-h="${act(()=>openList(s.name+' · đủ két',g.rows.filter(r=>r.o.met)))}">${vn(g.rows.filter(r=>r.o.met).length)}</b>/${vn(g.n)}</span><span>Đúng tiến độ ảnh <b class="link" style="color:var(--ink)" data-h="${act(()=>openList(s.name+' · đúng tiến độ',g.rows.filter(r=>r.track)))}">${vn(g.track)}</b>/${vn(g.n)}</span></div>`:''}
-  <div style="flex:none"><div class="sec-t"><span>OUTLET SẮP PASS · chốt tuần này</span><span class="mute" style="font-weight:500">${vn(g.n-g.ok)} chưa Pass</span></div>
-   ${near.length?near.map(r=>`<div class="ol"><div style="min-width:0"><div class="on1" title="${esc(r.o.name)}">${esc(r.o.name)}</div><div class="on2" title="${esc(r.sr)}">${esc(r.ss||'Chưa gắn SS')}${r.sr?' · '+esc(r.sr):''} · ${esc(r.oid)}</div></div>
-    <span class="meter" style="height:7px"><i style="width:${Math.round(r.g.p*100)}%"></i></span><span class="miss">${esc(missTxt(r))}</span></div>`).join(''):'<div class="mute" style="padding:8px 0">Mọi outlet đã Pass</div>'}</div>
-  <div class="pfoot"><button type="button" class="btn sec" data-h="${act(()=>openList(s.name+' · outlet tham gia',g.rows))}">Xem ${vn(g.n)} outlet</button><button type="button" class="btn pri" data-h="${act(()=>exportX(s.code+' '+s.name,OCOLS,g.rows))}">Tải Excel</button></div>`;}
+  <div class="bdv"><div class="sec-t"><span>THEO ${PV.by==='ss'?'SS':PV.by==='sr'?'SR':'OUTLET'}${PV.ss&&PV.by!=='ss'?' · '+esc(PV.ss):''}</span>
+   <span class="seg sm">${[['ss','SS'],['sr','SR'],['ol','Outlet']].map(([k,l])=>`<button type="button" class="${PV.by===k?'on':''}" data-h="${act(()=>{PV.by=k;if(k==='ss')PV.ss=null;drawPanel();})}">${l}</button>`).join('')}</span></div>
+   ${PV.ss&&PV.by!=='ss'?`<div class="bdf"><span>Đang lọc SS <b>${esc(PV.ss)}</b></span><a class="link" data-h="${act(()=>{PV.ss=null;drawPanel();})}">bỏ lọc ×</a></div>`:''}
+   <div id="bdh" class="bdh"></div></div>
+  <div class="pfoot"><button type="button" class="btn sec" data-h="${act(()=>openList(s.name+' · outlet tham gia',g.rows))}">Xem ${vn(g.n)} outlet</button><button type="button" class="btn pri" data-h="${act(()=>exportX(s.code+' '+s.name,OCOLS,g.rows))}">Tải Excel</button></div>`;
+ breakdown($('bdh'),s,g);}
+/* khung phải · xem theo SS (mặc định) / SR / Outlet */
+let PV={by:'ss',ss:null,code:null};
+function breakdown(host,s,g){if(!host)return;
+ const R0=PV.ss&&PV.by!=='ss'?g.rows.filter(r=>(r.ss||'Chưa gắn SS')===PV.ss):g.rows;
+ if(PV.by==='ol'){const R=R0.slice().sort((a,b)=>(a.met-b.met)||(b.g.p-a.g.p)||(a.g.k-b.g.k));
+  table(host,listCols(false),R,{name:s.code+' theo outlet',xcols:OCOLS});return;}
+ const key=PV.by==='ss'?(r=>r.ss||'Chưa gắn SS'):(r=>r.sr||'Chưa gắn SR');const M=new Map();
+ R0.forEach(r=>{const k=key(r);if(!M.has(k))M.set(k,{nm:k,ss:r.ss||'Chưa gắn SS',rows:[]});M.get(k).rows.push(r);});
+ const G=[...M.values()].map(x=>{const R=x.rows;const est=R.reduce((a,r)=>a+(r.est||0),0),sys=R.reduce((a,r)=>a+(r.o.sys||0),0),pay=R.reduce((a,r)=>a+(r.pay||0),0);
+  return Object.assign(x,{n:R.length,sold:R.filter(r=>r.sold).length,ok:R.filter(r=>r.met).length,est,sys,pay,pa:est?sys/est:null});}).sort((a,b)=>b.n-a.n||a.nm.localeCompare(b.nm,'vi'));
+ const L1=(t,R,txt)=>`<span class="link" data-h="${act(()=>openList(s.name+' · '+t,R))}">${txt}</span>`;
+ const cols=[
+  {k:'nm',l:PV.by==='ss'?'SS':'SR',h:r=>PV.by==='ss'?`<span class="link" title="Xem SR của ${esc(r.nm)}" data-h="${act(()=>{PV.by='sr';PV.ss=r.nm;drawPanel();})}">${esc(r.nm)} ›</span>`:esc(r.nm),sub:PV.by==='sr'&&!PV.ss?(r=>r.ss):null},
+  {k:'n',l:'Tham gia',num:1,h:r=>L1(r.nm+' · outlet tham gia',r.rows,vn(r.n))},
+  {k:'sold',l:'Active',num:1,h:r=>L1(r.nm+' · Active',r.rows.filter(x=>x.sold),vn(r.sold))+` <span class="mute">${pct(r.n?r.sold/r.n:0)}</span>`},
+  {k:'ok',l:'Pass',num:1,h:r=>L1(r.nm+' · Pass',r.rows.filter(x=>x.met),vn(r.ok))+` <span class="mute">${pct(r.n?r.ok/r.n:0)}</span>`},
+  {k:'pa',l:'Actual/Est.',num:1,h:r=>r.pa==null?'<span class="mute">–</span>':`<span title="${esc(qty(r.sys,s.unit))} / ${esc(qty(r.est,s.unit))}">${pct(r.pa)}</span>`}];
+ if(!cols[0].sub)delete cols[0].sub;
+ table(host,cols,G,{name:s.code+' theo '+(PV.by==='ss'?'SS':'SR'),xcols:[{l:PV.by==='ss'?'SS':'SR',k:'nm'},...(PV.by==='sr'?[{l:'SS',k:'ss'}]:[]),{l:'Outlet tham gia',k:'n'},{l:'Active',k:'sold'},{l:'Pass',k:'ok'},{l:'Estimate',k:'est'},{l:'Actual',k:'sys'},{l:'Giá trị Pass',k:'pay'},{l:'Đơn vị',x:()=>s.unit}]});}
 function budgetOfScheme(s){const g=BUDG.find(b=>b.codes.includes(s.code));if(g)return {key:'B:'+g.id,cap:g.money,unit:'đ',name:g.name};
  if(s.unit==='đ'&&s.budget&&s.budget.money)return {key:'S:'+s.code,cap:s.budget.money,unit:'đ'};
  if(s.unit!=='đ'&&s.budget&&s.budget.pax)return {key:'S:'+s.code,cap:s.budget.pax,unit:s.unit};return null;}
