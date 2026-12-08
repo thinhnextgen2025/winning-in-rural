@@ -16,6 +16,13 @@ const META=get('meta')||{};
 const SSF=get('ss_full')||{};const fullSS=r=>Object.assign({},r,{ss:SSF[r.ss]||r.ss});
 const GAP=(get('gap')||[]).map(fullSS),OV=(get('overlap')||[]).map(fullSS);
 const OMAP=get('outlet_map')||{};
+/* Luật anh Thịnh chốt 08/12: scheme chỉ là Winning in Rural khi CÓ trên Promotion Online, tên chứa "Winning Rural"/"Wining Rural"
+   (hoặc nằm trong file export WR). Không có trên Promotion Online thì không lên web.
+   data.wr_items = code WR đã biết (từ mail / ảnh Promotion Details) nhưng chưa có trong file export → hiện dòng đỏ. Hiện tại rỗng.
+   4A theo email: 3 scheme lon 137465/137466/137481 được mail a Bình 17/11 ("Sell out Bivina") ghi "Ct LME, charge LME";
+   scheme ly 137540 là "Ct A4, charge TME". Cả 4 đều có "Winning Rural" trong tên trên Promotion Online nên đều là WR, giữ ở A4
+   (anh Thịnh chốt 08/12: không tách nhóm LME). Bảng 4A: wir-core.js DEFAULT_A.
+   08/12: wr_items có 1 hạng mục: TOFT 1 thùng BIX + 1 chiller 1.6L (mail 17/11 mục 2 "Ct A4"), chưa tạo trên Promotion Online. */
 const ITEMS=get('wr_items')||[],BUDG=get('wr_budget')||[],HIST=get('promo_hist')||[];
 const ASOF=PROMO.asOf||'';
 const TYPES=C.TYPES,AS=['A1','A2','A3','A4'];
@@ -239,15 +246,20 @@ function tree(rows,list){const nd=ndList();
     <span class="tnum" style="text-align:right;white-space:nowrap">${esc(qty(g.pay,s.unit))}${s.capped!=null&&!personOn()?' <span class="red">trần</span>':''}</span></div>`;});});
  if(!any)h+='<div class="empty">Không có scheme nào khớp bộ lọc</div>';
  h+='</div>';
- if(nd.length)h+=`<div class="ndr" data-h="${act(()=>{P={mode:'nodata'};drawPanel();})}">${nd.length} scheme kế hoạch chưa có dữ liệu promotion online ›</div>`;
+ if(nd.length)h+=`<div class="ndr" data-h="${act(()=>{P={mode:'nodata'};drawPanel();})}">${nd.length} scheme chưa có dữ liệu promotion online ›</div>`;
  $('tree').innerHTML=h;}
 
 /* ---------- khung phải ---------- */
-function ndPanel(el){const Ls=ndList();
- el.innerHTML=`<div><div class="crumb">Kế hoạch WR S27 › chưa có dữ liệu</div><div class="ptitle red" style="margin-top:4px">${Ls.length} scheme kế hoạch chưa có dữ liệu promotion online</div></div>
-  <div class="ndl" style="overflow:auto;min-height:0">${AS.map(a=>{const G=Ls.filter(x=>x.a===a);return G.length?`<div class="g">${a}${A_NAME[a]?' · '+A_NAME[a]:''}<span>${G.length}</span></div>${G.map(x=>`<div class="it2"><div class="nm">${esc(x.name)}</div><div class="mt">${x.type}${x.codes.length?' · #'+x.codes.join(', #'):''}${x.owner?' · '+esc(x.owner):''}${x.period?' · '+esc(x.period):''}</div></div>`).join('')}`:'';}).join('')}</div>
-  <p class="cap">Nguồn: kế hoạch WR (wr_plan) và danh sách chương trình S27.</p>
-  <div class="pfoot"><button type="button" class="btn sec" data-h="${act(()=>{P={mode:'scheme'};drawPanel();})}">‹ Quay lại</button><button type="button" class="btn pri" data-h="${act(()=>exportX('ke-hoach-chua-co-du-lieu',[{l:'4A',k:'a'},{l:'Scheme',k:'name'},{l:'Loại',k:'type'},{l:'Code',x:r=>r.codes.join(', ')},{l:'Owner',k:'owner'},{l:'Nguồn',k:'src'}],Ls))}">Tải danh sách</button></div>`;}
+const ndCard=x=>`<div class="ndc"><div class="nm red">${esc(x.name)}</div>
+  <dl class="kv" style="margin-top:6px"><dt>4A · Loại</dt><dd>${x.a} ${A_NAME[x.a]||''} · ${x.type}</dd>${x.S?`<dt>S</dt><dd>${esc(x.S)}</dd>`:''}${x.period?`<dt>Thời gian</dt><dd>${esc(x.period)}</dd>`:''}
+  ${x.allocation?`<dt>Allocation</dt><dd>${esc(x.allocation)}</dd>`:''}${x.charge?`<dt>Charge</dt><dd>${esc(x.charge)}</dd>`:''}<dt>Code</dt><dd>${x.codes&&x.codes.length?'#'+x.codes.join(', #'):'<span class="red">Chưa tạo trên Promotion Online</span>'}</dd>
+  ${x.note?`<dt>Ghi chú</dt><dd>${esc(x.note)}</dd>`:''}${x.src?`<dt>Nguồn</dt><dd>${esc(x.src)}</dd>`:''}</dl>
+  ${x.alloc_ss&&x.alloc_ss.length?`<div class="sec-t" style="margin-top:10px"><span>PHÂN BỔ THEO SS</span><span class="mute" style="font-weight:500">${vn(x.alloc_ss.reduce((a,r)=>a+r.n,0))} ${esc(x.alloc_unit||'')}</span></div>
+   ${x.alloc_ss.map(r=>`<div class="it3"><span>${esc(r.ss)}</span><b class="tnum">${vn(r.n)}</b></div>`).join('')}`:''}</div>`;
+function ndPanel(el){const Ls=ndList();const card=ndCard;
+ el.innerHTML=`<div><div class="crumb">Winning in Rural › chưa có dữ liệu promotion online</div><div class="ptitle red" style="margin-top:4px">${Ls.length} scheme chưa có dữ liệu promotion online</div></div>
+  <div style="overflow:auto;min-height:0">${Ls.map(card).join('')}</div>
+  <div class="pfoot"><button type="button" class="btn sec" data-h="${act(()=>{P={mode:'scheme'};drawPanel();})}">‹ Quay lại</button><button type="button" class="btn pri" data-h="${act(()=>exportX('scheme-chua-co-du-lieu',[{l:'4A',k:'a'},{l:'Scheme',k:'name'},{l:'Loại',k:'type'},{l:'S',k:'S'},{l:'Thời gian',k:'period'},{l:'Allocation',k:'allocation'},{l:'Charge',k:'charge'},{l:'Code',x:r=>r.codes.join(', ')},{l:'Phân bổ SS',x:r=>(r.alloc_ss||[]).map(z=>z.ss+': '+z.n).join('; ')},{l:'Nguồn',k:'src'}],Ls))}">Tải danh sách</button></div>`;}
 function drawPanel(){const el=$('panel');
  if(P.mode==='list'){el.innerHTML=`<div><div class="crumb">${esc(P.crumb||'Danh sách outlet')}</div><div class="ptitle" style="margin-top:4px">${esc(P.title)}</div></div>`;
   const multi=new Set(P.rows.map(r=>r.s)).size>1;table(el,listCols(multi),P.rows,{name:P.title,xcols:OCOLS});
@@ -311,7 +323,7 @@ function issueModel(){const rows=rowsF();const list=schemesF(rows);const codes=n
   {k:'pic',lv:0,c:new Set(picR.map(r=>r.oid)).size,u:'outlet',t:'Display thiếu ảnh / chưa duyệt',h:picA+' đủ két thiếu ảnh tháng đã qua · '+picB+' có ảnh chưa đánh X hoặc ngoài timing',own:'SR chụp · SS duyệt',act:'Nhắc chụp ảnh',rows:picR},
   {k:'over',lv:0,c:overI.length,u:'vấn đề',t:'Vượt budget / allocation',h:overI.length?overI.map(x=>x.sch).filter((v,i,a)=>a.indexOf(v)===i).join(' · '):'Không có',own:'SS → ASM',act:'Xem scheme',items:overI},
   {k:'dup',lv:0,c:dupO,u:'outlet',t:'Trùng promotion',h:vn(dupR.length)+' cặp',own:'SS',act:'Chọn 1 scheme',ov:dupR},
-  {k:'nod',lv:1,c:F.S==='S15'?0:nod.length,u:'scheme',t:'Kế hoạch chưa có dữ liệu',h:F.S==='S15'?'S15 không có kế hoạch WR riêng':'Có trong kế hoạch WR S27, chưa có trong export',own:'SS hỏi owner',act:'Lấy mã SIS'},
+  ...(nod.length?[{k:'nod',lv:1,c:nod.length,u:'scheme',t:'Kế hoạch chưa có dữ liệu',h:nod.map(z=>z.name).join(' · '),own:'SS hỏi owner',act:'Tạo / lấy code'}]:[]),
   {k:'una',lv:1,c:unaO,u:'outlet',t:'Chưa gắn SS/SR',h:unaO?'Không có trong danh mục outlet':'Mọi outlet đã có SS/SR',own:'Sales Admin · SS',act:'Bổ sung route',rows:unaR},
   {k:'err',lv:1,c:errI.length,u:'vấn đề',t:'Lỗi dữ liệu export',h:Object.entries(errCnt).map(([k,v])=>v+' × '+k).join(' · ')||'Không có',own:'Người upload',act:'Kiểm file gốc',items:errI},
   {k:'zero',lv:1,c:new Set(zeroR.map(r=>r.oid)).size,u:'outlet',t:'Tham gia nhưng chưa Active',h:vn(zeroR.length)+' lượt · '+new Set(zeroR.map(r=>r.s)).size+' scheme',own:'SR',act:'Ghé xác nhận',rows:zeroR},
@@ -319,7 +331,7 @@ function issueModel(){const rows=rowsF();const list=schemesF(rows);const codes=n
  return {Q,nod};}
 function issuesTab(){const M=issueModel();const Q=M.Q;
  $('iss-badge').textContent=Q.filter(x=>x.c).length;
- const top=['exp','dup','nod','pot'];
+ const top=['exp','dup',...(Q.some(i=>i.k==='nod')?['nod']:['pic']),'pot'];
  $('ikpis').innerHTML=top.map(k=>{const x=Q.find(i=>i.k===k);return `<div class="card ik" data-h="${act(()=>{F.issue=k;issuesTab();})}">
   <div class="hrow"><span class="klab">${x.t}</span><span class="st ${LV[x.lv].k}">${ico(LV[x.lv].k)}${LV[x.lv].n}</span></div>
   <div class="kbig ${k==='nod'&&x.c?'red':''}">${x.c==null?'<span class="red" style="font-size:18px">Chưa có số</span>':vn(x.c)} <small>${x.u}</small></div>
@@ -332,9 +344,10 @@ function issuesTab(){const M=issueModel();const Q=M.Q;
     <div style="min-width:0"><div class="t">${x.t}</div><div class="h" title="${esc(x.h)}">${esc(x.h)}</div></div>
     <span class="own">${x.own}</span><span class="mute">${PREV?'':'—'}</span><span><span class="btn sec sm">${x.act}</span></span></div>`).join('')}`;}).join('')}</div>`;
  const nd=M.nod;
- $('ndl').innerHTML=`<div class="hrow"><h3>Kế hoạch chưa có dữ liệu</h3><b class="${nd.length&&F.S!=='S15'?'red':'mute'}" style="font-size:18px">${F.S==='S15'?0:nd.length}</b></div><div class="nb">
-  ${F.S==='S15'?'<p class="mute" style="padding:12px 0">S15 không có kế hoạch Winning in Rural riêng</p>':AS.map(a=>{const G=nd.filter(x=>x.a===a);return `<div class="g">${a}${A_NAME[a]?' · '+A_NAME[a]:''}<span>${G.length?G.length+' scheme':''}</span></div>
-   ${G.length?G.map(x=>`<div class="it"><span class="nm">${esc(x.name)}</span><span class="ty2">${x.type}</span></div>`).join(''):'<div class="it"><span class="mute">Không có scheme thiếu dữ liệu</span></div>'}`;}).join('')}</div>`;
+ $('ndl').hidden=!nd.length;$('queue').parentNode.classList.toggle('one',!nd.length);
+ if(nd.length)$('ndl').innerHTML=`<div class="hrow"><h3>Kế hoạch chưa có dữ liệu</h3><b class="${nd.length&&F.S!=='S15'?'red':'mute'}" style="font-size:18px">${F.S==='S15'?0:nd.length}</b></div><div class="nb">
+  ${F.S==='S15'?'<p class="mute" style="padding:12px 0">S15 không có kế hoạch Winning in Rural riêng</p>':AS.filter(a=>nd.some(x=>x.a===a)).map(a=>{const G=nd.filter(x=>x.a===a);return `<div class="g">${a}${A_NAME[a]?' · '+A_NAME[a]:''}<span>${G.length?G.length+' scheme':''}</span></div>
+   ${G.length?G.map(x=>`<div class="it"><span class="nm">${esc(x.name)}</span><span class="ty2">${x.type}${x.period?' · '+esc(x.period):''}</span></div>`).join(''):'<div class="it"><span class="mute">Không có scheme thiếu dữ liệu</span></div>'}`;}).join('')}</div>`;
  issuePanel(Q.find(x=>x.k===F.issue)||Q[0]);}
 function issuePanel(x){const el=$('ipanel');
  const head=`<div><div class="crumb">Issues › Mức ${LV[x.lv].n}</div><div class="ptitle" style="margin-top:4px">${x.c==null?'':vn(x.c)+' '+x.u+' · '}${esc(x.t)}</div>
@@ -358,7 +371,7 @@ function issuePanel(x){const el=$('ipanel');
   table(host,[{k:'outlet',l:'Outlet',sub:r=>r.oid+' · '+(r.ss||'')+' · '+(r.sr||'')},{k:'tier',l:'Tier',sel:1},{k:'vol3m',l:'Thùng TB 3T',num:1}],x.gap,
   {name:'potential-chua-moi',xcols:[{l:'Mã',k:'oid'},{l:'Outlet',k:'outlet'},{l:'SS',k:'ss'},{l:'SR',k:'sr'},{l:'Tier',k:'tier'},{l:'Kênh',k:'kenh'},{l:'Thùng TB 3T',k:'vol3m'},{l:'Đang có',k:'hien_co'},{l:'Scheme đề xuất',k:'de_xuat'}]});
   host.appendChild(Object.assign(document.createElement('p'),{className:'cap',textContent:'Nguồn: danh sách potential S27 bản trước.'}));return;}
- if(x.k==='nod'){host.innerHTML=ndList().map(z=>`<div class="lr" style="cursor:default;grid-template-columns:1fr"><div><div class="nm red">${esc(z.name)}</div><div class="mt">${z.a} · ${z.type}${z.codes.length?' · #'+z.codes.join(', #'):''}${z.owner?' · '+esc(z.owner):''}</div></div></div>`).join('');return;}}
+ if(x.k==='nod'){host.style.overflow='auto';host.innerHTML=ndList().map(ndCard).join('');return;}}
 
 /* ---------- vẽ ---------- */
 function render(){H={};TT={};HN=0;
