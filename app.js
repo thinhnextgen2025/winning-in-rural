@@ -29,11 +29,34 @@ const OMAP=get('outlet_map')||{};
    08/12 (anh Thịnh): Mass Display (Buy & Display Small Outlet, 10/20 thùng HVN → 1/2 thùng BVN/tháng) là WR, A3, Display;
    wir-core.js nhận ra theo tên (isMass), không cần "Winning Rural" trong tên. Số lấy từ file export anh upload.
    Anh chốt 08/12: chiller 1.6L có chạy ở S27; Banquet 137216 "S27-banquet inhome" tính là WR (A4); Signage = A2; Tặng bia chính quyền = A4. */
-/* Mass Display: luôn có 1 dòng trong "scheme chưa có dữ liệu" cho tới khi file export có scheme Mass Display (C.isMass).
-   Chỉ ghi tên, 4A, loại ở đây (file này không mã hoá); số chia, budget, outlet để trong data.enc. */
-const MASS_ITEM={key:'mass',mass:true,name:'Mass Display 10/20 thùng HVN + 1/2 thùng BVN/tháng',a:'A3',type:'Display',S:['S27','S15'],
- period:'02/11/2026 – 30/06/2027',via:'Promotion Online (Trade · Buy & Display Small Outlet)',note:'Chưa có file export Promotion Online. Upload file export có scheme Mass Display thì dòng này tự chuyển thành scheme có số.'};
-const ITEMS=(get('wr_items')||[]).filter(x=>!/mass\s*display/i.test(x.name||'')).concat([MASS_ITEM]),BUDG=get('wr_budget')||[],HIST=get('promo_hist')||[];
+/* Danh mục scheme Winning Rural A1–A4 (anh Thịnh 08/12: mọi scheme WR chưa có số đều phải nằm ở "scheme chưa có dữ liệu").
+   Một dòng tự ẩn khi: file export đã có scheme khớp (codes hoặc re trên tên/cơ chế), hoặc data.wr_items đã có dòng khớp re.
+   File này không mã hoá: chỉ ghi tên, 4A, loại, S, thời gian; số chia, budget, outlet để trong data.enc. */
+const WR_CAT=[
+ {key:'brewery',a:'A1',type:'Khác',name:'Brewery Experience: tham quan nhà máy Tiền Giang',period:'03/12 – 15/12/2026',re:/brewery|tham quan/i},
+ {key:'htt',a:'A2',type:'Sell-in',name:'Rural HTT (P4G / TIP outlet nông thôn)',period:'Q4/2026',re:/\bhtt\b|p4g|rebuild/i},
+ {key:'signage',a:'A2',type:'Khác',name:'Signage H2 Warchest outlet Rural',period:'H2/2026',re:/signage|bảng hiệu/i},
+ {key:'expand',a:'A3',type:'Sell-in',name:'Expand Bivina Distribution (gain BIX/BIB + POSM chiller)',period:'07/10 – 31/10/2026',re:/expand|distribution/i},
+ {key:'bd20',a:'A3',type:'Display',name:'Buy & Display 20 thùng BIX/BIB + 2 thùng BIX/tháng',period:'07/10 – 31/12/2026',re:/display\s*20\s*(két|thùng)\s*bivina|buy\s*&?\s*display\s*20|20\s*\+\s*2/i},
+ {key:'mass',a:'A3',type:'Display',name:'Mass Display 10/20 thùng HVN + 1/2 thùng BVN/tháng',S:['S27','S15'],period:'02/11/2026 – 30/06/2027',mass:true,re:/mass\s*display|small\s*outlet/i},
+ {key:'disp10',a:'A3',type:'Display',name:'Display 10 thùng HVN + 1 thùng TC25/tháng',period:'01/10 – 31/12/2026',re:/display\s*10\s*(két|thùng)?\s*(hvn|tc25)|10\s*hvn/i},
+ {key:'disp20',a:'A3',type:'Display',name:'Display 20 thùng HVN + 2 thùng TC25/tháng',period:'01/10 – 31/12/2026',re:/display\s*20\s*(két|thùng)?\s*(hvn|tc25)|20\s*hvn/i},
+ {key:'tip',a:'A3',type:'Sell-in',name:'Target Inc 4K / 8K',codes:['137167','137169'],period:'11/2026',re:/tip\s*[48]k|target\s*inc|chỉ tiêu doanh số/i},
+ {key:'retailer',a:'A3',type:'Khác',name:'Retailer Engagement',period:'Q4/2026',re:/retailer/i},
+ {key:'taskforce',a:'A3',type:'Khác',name:'Taskforce Off: chuyển outlet GB sang Bivina',period:'đến 31/12/2026',re:/task\s*force/i},
+ {key:'household',a:'A3',type:'Khác',name:'Đưa bia vào hộ gia đình',period:'09 – 12/2026',re:/hộ gia đình|household/i},
+ {key:'banquet',a:'A4',type:'Display',name:'Banquet: tiệc đặc biệt',codes:['137216'],re:/^(?!.*mini).*(banquet|inhome)/i},
+ {key:'minibq',a:'A4',type:'Sell-out',name:'Mini Banquet Bivina',period:'từ 12/2026',re:/mini\s*(banquet|tiệc)/i},
+ {key:'ly',a:'A4',type:'Sell-out',name:'TOFT 1 thùng BIX + 1 ly',codes:['137540'],period:'17/11 – 30/11/2026',re:/\bly\b/i},
+ {key:'chiller',a:'A4',type:'Sell-out',name:'TOFT 1 thùng BIX + 1 chiller 1.6L',period:'01/12 – 31/12/2026',re:/chiller\s*1[.,]6|1[.,]6\s*l\b/i},
+ {key:'truongnhom',a:'A4',type:'Khác',name:'Tài trợ bia trưởng nhóm cộng đồng',period:'11 – 12/2026',re:/trưởng nhóm|leader/i},
+ {key:'chinhquyen',a:'A4',type:'Khác',name:'Tặng bia chính quyền địa phương',re:/chính quyền/i},
+ {key:'lmebip',a:'A4',type:'Sell-out',name:'LME: mua 1 két BIP tặng 2 lon',codes:['137465'],period:'16/11 – 31/12/2026',re:/két\s*bi[pP]|bxb.*2\s*lon/i},
+ {key:'lmebix',a:'A4',type:'Sell-out',name:'LME: mua 1 thùng BIX tặng 2 lon',codes:['137481'],period:'16/11 – 31/12/2026',re:/thùng\s*bix.*2\s*lon/i},
+ {key:'lmeon',a:'A4',type:'Sell-out',name:'LME on-trade: uống chai Bivina Export tặng 1 lon',codes:['137466'],period:'16/11 – 31/12/2026',re:/uống.*chai.*(bivina|bxb)/i}
+].map(x=>Object.assign({S:'S27',note:'Chưa có file export Promotion Online cho scheme này. Upload file export thì dòng này tự chuyển thành scheme có số.'},x));
+const DATA_ITEMS=get('wr_items')||[];
+const ITEMS=DATA_ITEMS.concat(WR_CAT.filter(c=>!DATA_ITEMS.some(x=>c.re.test(x.name||'')||(c.codes&&x.codes&&x.codes.some(k=>c.codes.includes(k)))))),BUDG=get('wr_budget')||[],HIST=get('promo_hist')||[];
 const ASOF=PROMO.asOf||'';
 const TYPES=C.TYPES,AS=['A1','A2','A3','A4'];
 const A_NAME={A1:'Awareness',A2:'Accessibility',A3:'Availability',A4:'Affordability'};
@@ -95,7 +118,7 @@ function aggOf(s,rows){const R=rows.filter(r=>r.s===s);const g={n:R.length,nE:0,
  if(!personOn()&&s.capped!=null)g.pay=s.pay;g.st=status(s,g);return g;}
 function schemesF(rows){const set=new Set(rows.map(r=>r.s));return L.filter(s=>inS(s)&&inA(s)&&(set.has(s)||(!personOn()&&s.n===0)))
  .sort((a,b)=>AS.indexOf(a.A)-AS.indexOf(b.A)||TYPES.indexOf(a.type)-TYPES.indexOf(b.type)||(a.S<b.S?-1:a.S>b.S?1:0)||(a.t0<b.t0?-1:1));}
-const hasData=it=>it.mass?L.some(s=>C.isMass(s)&&(F.S==='all'||s.S===F.S)):!!(it.codes&&it.codes.some(c=>SCH.has(c)));
+const hasData=it=>!!(it.codes&&it.codes.some(c=>SCH.has(c)))||(it.re?L.some(s=>it.re.test((s.name||'')+' '+(s.kind||''))):false);
 /* S của hạng mục: chuỗi hoặc mảng (ví dụ display tại gia áp cả S15 và S27) */
 const itemS=x=>[].concat(x.S||'S27');
 const ndList=()=>ITEMS.filter(x=>!hasData(x)&&(F.S==='all'||itemS(x).includes(F.S))&&(F.A==='all'||x.a===F.A)).sort((p,q)=>AS.indexOf(p.a)-AS.indexOf(q.a)||TYPES.indexOf(p.type)-TYPES.indexOf(q.type));
