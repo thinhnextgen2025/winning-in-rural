@@ -105,3 +105,7 @@ table.ot td .s2{font-size:11px;color:var(--ink-3)}
 .ndl .it,.ndl .it2,.lr{border-bottom-color:var(--line)}
 .ndl .it .ty2{font-size:11px;color:var(--ink-3)}
 .lr .mt{color:var(--ink-2)}
+/* khung phải "scheme chưa có dữ liệu": gom theo A1–A4, đầu nhóm giống dòng A ở cây */
+.ndg{background:var(--a-bg);border-radius:6px;padding:7px 10px;margin:12px 0 8px;font-size:13px}
+.ndg>span:first-child{color:var(--ink);font-weight:800}
+.ndg:first-child{margin-top:2px}

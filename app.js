@@ -268,7 +268,7 @@ const ndCard=x=>`<div class="ndc"><div class="nm red">${esc(x.name)}</div>
    ${x.alloc_ss.map(r=>`<div class="it3"><span>${esc(r.ss)}</span><b class="tnum">${vn(r.n)}</b></div>`).join('')}`:''}</div>`;
 function ndPanel(el){const Ls=ndList();const card=ndCard;
  el.innerHTML=`<div><div class="crumb">Winning in Rural › scheme chưa có dữ liệu</div><div class="ptitle red" style="margin-top:4px">${Ls.length} scheme chưa có dữ liệu</div></div>
-  <div style="overflow:auto;min-height:0">${Ls.map(card).join('')}</div>
+  <div style="overflow:auto;min-height:0">${AS.filter(a=>Ls.some(x=>x.a===a)).map(a=>{const G=Ls.filter(x=>x.a===a);return `<div class="sec-t ndg"><span>${a}${A_NAME[a]?' · '+A_NAME[a]:''}</span><span class="mute" style="font-weight:500">${G.length} scheme</span></div>${G.map(card).join('')}`;}).join('')}</div>
   <div class="pfoot"><button type="button" class="btn sec" data-h="${act(()=>{P={mode:'scheme'};drawPanel();})}">‹ Quay lại</button><button type="button" class="btn pri" data-h="${act(()=>exportX('scheme-chua-co-du-lieu',[{l:'4A',k:'a'},{l:'Scheme',k:'name'},{l:'Loại',k:'type'},{l:'S',x:r=>itemS(r).join(', ')},{l:'Thời gian',k:'period'},{l:'Cơ chế',k:'mechanic'},{l:'Allocation',k:'allocation'},{l:'Charge',k:'charge'},{l:'Code',x:r=>r.codes.join(', ')},{l:'Chạy qua',k:'via'},{l:'Ghi chú',k:'note'},{l:'Phân bổ SS',x:r=>(r.alloc_ss||[]).map(z=>z.ss+': '+z.n).join('; ')},{l:'Nguồn',k:'src'}],Ls))}">Tải danh sách</button></div>`;}
 function drawPanel(){const el=$('panel');
  if(P.mode==='list'){el.innerHTML=`<div><div class="crumb">${esc(P.crumb||'Danh sách outlet')}</div><div class="ptitle" style="margin-top:4px">${esc(P.title)}</div></div>`;
