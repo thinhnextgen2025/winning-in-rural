@@ -85,7 +85,7 @@ const L=C.computeAll(PROMO);
 L.forEach(s=>{const a=C.aOf(s,PROMO.amap);s.A=a.a;s.aGuess=a.guess;s.name=C.nameOf(s,PROMO.names);});
 const SCH=new Map(L.map(s=>[s.code,s]));
 const who=oid=>{const m=OMAP[oid];return m&&m[1]?{ss:m[1],sr:m[2]||''}:{ss:'',sr:''};};
-const ROWS=[];L.forEach(s=>s.outlets.forEach(o=>{const w=who(o.oid);
+const ROWS=[];L.forEach(s=>s.outlets.forEach(o=>{const w=o.ss?{ss:o.ss,sr:o.sr||""}:who(o.oid);
  ROWS.push({s,o,oid:o.oid,S:s.S,A:s.A,type:s.type,ss:w.ss,sr:w.sr,met:s.type==='Display'?!!o.okAll:!!o.met,track:s.type==='Display'?!!o.onTrack:!!o.met,sold:(o.aQ||0)>0,pay:o.pay||0,est:o.eG||0,g:C.gapOf(o,s)});}));
 const ISSC=C.issues(L);
 /* bản chụp tuần trước: gần nhất có ngày < ngày hiện tại */
@@ -331,18 +331,17 @@ function drawPanel(){const el=$('panel');
  const fileTxt=(PROMO.files||[]).find(f=>f.name===s.file);const phTxt=s.phFile?(PROMO.files||[]).find(f=>f.name===s.phFile):null;
  const LB=Object.assign({n:'Outlet tham gia',sold:'Active',est:'Estimate',act:'Actual',pass:'Pass'},s.lab||{});
  const box=(lab,cnt,pc,R)=>`<div class="pbx" data-h="${act(()=>openList(s.name+' · '+lab,R))}"><span class="pl">${lab}</span><b class="tnum">${vn(cnt)}${pc!=null?` <small>${pct(pc)}</small>`:''}</b></div>`;
- const vbox=(lab,val,R,sub)=>{const [a,u]=qtyP(val,s.unit);return `<div class="pbx" data-h="${act(()=>openList(s.name+' · '+lab,R))}"><span class="pl">${lab}</span><b class="tnum" title="${esc(qty(val,s.unit))}">${a} <small>${esc(u)}</small></b>${sub.map(t=>`<i>${t}</i>`).join('')}</div>`;};
+ const vbox=(lab,val,R,sub)=>{const [a,u]=qtyP(val,s.unit);return `<div class="pbx" title="${esc(lab+': '+qty(val,s.unit)+' · '+sub.join(' · '))}" data-h="${act(()=>openList(s.name+' · '+lab,R))}"><span class="pl">${lab}</span><b class="tnum">${a} <small>${esc(u)}</small></b><i>${sub.join(' · ')}</i></div>`;};
  el.innerHTML=`<div><div class="crumb">${s.S} › ${s.A} ${A_NAME[s.A]} › ${s.type}${s.aGuess?' <span class="red">(4A tạm xếp)</span>':''}</div>
    <div class="ptitle" style="margin-top:4px">${esc(s.name)} <span class="mute" style="font-size:13px;font-weight:600">${s.S}</span></div>
    <div class="pchips"><span class="st ${k}">${ico(k)}${ST[k].n}</span><span class="pc">#${esc(s.code)}</span><span class="pc">${ddmm(s.t0)} → ${ddmm(s.t1)}</span>${!s.ended&&s.daysLeft!=null?`<span class="pc">còn ${s.daysLeft} ngày</span>`:''}${tgOf(s)!=null?`<span class="pc">Timegone ${pct(tgOf(s))} · Active ${pct(g.n?g.sold/g.n:0)} · Pass ${pct(g.n?(s.type==='Display'&&!s.src?g.track:g.ok)/g.n:0)}${s.type==='Display'&&!s.src?' (đúng tiến độ ảnh)':''}</span>`:''}${personOn()?`<span class="pc">${esc(F.sr||(F.ss==='__none'?'Chưa gắn':F.ss))}</span>`:''}</div></div>
   <details class="more"><summary>Promotion detail</summary><dl class="kv"><dt>Promotion kind</dt><dd>${esc(s.kind)}</dd><dt>Objective</dt><dd>${s.objective&&s.objective.length>2?esc(s.objective):'<span class="red">Trống (file ghi "'+esc(s.objective)+'")</span>'}</dd><dt>Budget</dt><dd>${capTxt}</dd><dt>Số liệu</dt><dd>${dmy(s.asOf)} · ${fileTxt?`<a class="link" data-h="${act(()=>dlSrc(fileTxt))}">${esc(s.file)}</a>`:esc(s.file)}</dd>${s.phFile?`<dt>Ảnh trưng bày</dt><dd>${dmy(s.phFrom)} · ${phTxt?`<a class="link" data-h="${act(()=>dlSrc(phTxt))}">${esc(s.phFile)}</a>`:esc(s.phFile)}</dd>`:''}</dl></details>
-  <div class="pst"><div class="pg"><div class="pgh">Tracking outlet</div><div class="pgb">
+  <div class="pst1">
    ${box(LB.n,g.n,null,g.rows)}
-   ${box(LB.sold,g.sold,g.n?g.sold/g.n:0,g.rows.filter(r=>r.sold))}</div></div>
-   <div class="pg"><div class="pgh">Tiến độ thực thi</div><div class="pgb">
+   ${box(LB.sold,g.sold,g.n?g.sold/g.n:0,g.rows.filter(r=>r.sold))}
    ${vbox(LB.est,g.est,g.rows.filter(r=>r.est>0),[vn(g.nE)+' outlet'])}
    ${vbox(LB.act,g.sys,g.rows.filter(r=>(r.o.sys||0)>0),[vn(g.nA)+' outlet'].concat(g.est?[pct(g.sys/g.est)+' est.']:[]))}
-   ${vbox(LB.pass,g.pay,g.rows.filter(r=>r.met),[vn(g.ok)+' outlet'].concat(g.est?[pct(g.pay/g.est)+' est.']:[]))}</div></div></div>
+   ${vbox(LB.pass,g.pay,g.rows.filter(r=>r.met),[vn(g.ok)+' outlet'].concat(g.est?[pct(g.pay/g.est)+' est.']:[]))}</div>
   ${s.note?`<div class="cap" style="color:var(--red-text);font-weight:600;margin-top:6px">${esc(s.note)}</div>`:''}${s.phFrom?`<div class="cap" style="color:var(--red-text);font-weight:600;margin-top:6px">Ảnh trưng bày lấy từ file ngày ${esc(dmy(s.phFrom))}: file số liệu ngày ${esc(dmy(s.asOf))} không có dòng ảnh.</div>`:''}
   ${s.capped!=null&&!personOn()?'<div class="cap red">Pass đã chặn ở trần '+esc(qty(s.capped,s.unit))+'</div>':''}
   ${s.type==='Display'&&!s.src?`<div class="legend" style="gap:14px;flex-wrap:wrap"><span>Đủ két <b class="link" style="color:var(--ink)" data-h="${act(()=>openList(s.name+' · đủ két',g.rows.filter(r=>r.o.met)))}">${vn(g.rows.filter(r=>r.o.met).length)}</b>/${vn(g.n)}</span><span>Đúng tiến độ ảnh <b class="link" style="color:var(--ink)" data-h="${act(()=>openList(s.name+' · đúng tiến độ',g.rows.filter(r=>r.track)))}">${vn(g.track)}</b>/${vn(g.n)}</span></div>`:''}
@@ -456,7 +455,11 @@ function issuePanel(x){const el=$('ipanel');
  if(x.k==='nod'){host.style.overflow='auto';host.innerHTML=ndList().map(ndCard).join('');return;}}
 
 /* ---------- vẽ ---------- */
-function render(){H={};TT={};HN=0;
+/* 14/12: vẽ lại không làm nhảy: giữ vị trí cuộn của trang và các khung cuộn */
+const SCR=['.tree .tb','.panel','.tbw','.q .qb','.ndl .nb'];
+function render(){const sy=window.scrollY,sx=window.scrollX,keep=SCR.map(q=>[...document.querySelectorAll(q)].map(e=>e.scrollTop));
+ try{render0();}finally{SCR.forEach((q,i)=>[...document.querySelectorAll(q)].forEach((e,j)=>{if(keep[i][j]!=null)e.scrollTop=keep[i][j];}));window.scrollTo(sx,sy);}}
+function render0(){H={};TT={};HN=0;
  header();filters();
  document.querySelectorAll('.pp .tab').forEach(b=>{const on=b.dataset.tab===F.tab;b.classList.toggle('on',on);b.setAttribute('aria-selected',on);});
  $('tab-track').hidden=F.tab!=='track';$('tab-issues').hidden=F.tab!=='issues';

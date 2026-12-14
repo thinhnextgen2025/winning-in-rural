@@ -225,14 +225,14 @@ function rnd(n){const a=new Uint8Array(n);crypto.getRandomValues(a);return Array
 const UPLOADER='nhhieu';
 const FB={key:'AIzaSyDoKZUBguqHmA137tY-lBLBt4UYFuafF6w',p:'tg3-connect-71f4a0-e0667'};
 const FS='https://firestore.googleapis.com/v1/projects/'+FB.p+'/databases/(default)/documents/';
-const RP=()=>{try{return (W.user===UPLOADER&&sessionStorage.getItem('wir_rp'))||'';}catch(e){return '';}};
+const RP=()=>{try{return (W.user===UPLOADER&&(W.rp?W.rp():sessionStorage.getItem('wir_rp')))||'';}catch(e){return '';}};
 const hex=u=>Array.from(new Uint8Array(u),b=>b.toString(16).padStart(2,'0')).join('');
 async function pushRelay(res,encData,pend,msg){
  msg.textContent='Đang kết nối…';await tick();
  const IT=(op,body)=>window.fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+op+'?key='+FB.key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
- if(!W.relayPass)throw new Error('Trang chưa tải bản mới: bấm "Khoá", tải lại trang rồi thử lại.');
+ if(!W.relayPass)throw new Error('Trang chưa tải bản mới: bấm "Đăng xuất", tải lại trang rồi thử lại.');
  const lr=await IT('signInWithPassword',{email:'wir@wir.invalid',password:await W.relayPass(),returnSecureToken:true}),lj=await lr.json().catch(()=>({}));
- if(!lr.ok)throw new Error('Không đăng nhập được cầu nối lưu web ('+((lj.error||{}).message||lr.status)+'). Bấm "Khoá", đăng nhập lại rồi thử lại, hoặc dùng "Lưu bằng GitHub token".');
+ if(!lr.ok)throw new Error('Không đăng nhập được cầu nối lưu web ('+((lj.error||{}).message||lr.status)+'). Bấm "Đăng xuất", đăng nhập lại rồi thử lại, hoặc dùng "Lưu bằng GitHub token".');
  const tk=lj.idToken,uid=lj.localId,H={'Authorization':'Bearer '+tk,'Content-Type':'application/json'};
  const job=uid+'_'+Date.now().toString(36)+rnd(4);
  const put=async(col,id,fields)=>{for(let a=0;a<4;a++){const r=await window.fetch(FS+col+'?documentId='+encodeURIComponent(id),{method:'POST',headers:H,body:JSON.stringify({fields})});if(r.ok)return;if(r.status<500&&r.status!==429){let m='';try{m=(await r.json()).error.message;}catch(e){}throw new Error('Firestore '+r.status+(m?': '+m:''));}await new Promise(z=>setTimeout(z,1500*(a+1)));}throw new Error('Firestore không trả lời, thử lại sau');};

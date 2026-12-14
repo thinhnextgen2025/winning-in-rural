@@ -275,3 +275,9 @@ table.ot th.srt{cursor:pointer}
 /* 14/12: chỉ tài khoản nhhieu nhập dữ liệu; tài khoản khác chỉ thấy ngày dữ liệu */
 .upbtn.off{border-color:var(--line)!important;color:var(--ink-2)!important;cursor:default;background:#fff!important}
 .upbtn.off svg{display:none}
+/* 14/12: khung phải gọn số tổng, nhường chỗ cho bảng SS/SR */
+.pst1{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.pst1 .pbx{padding:4px 6px}
+.pst1 .pbx b{font-size:15px}
+.pst1 .pbx i{font-size:9.5px}
+.bdh td,.bdh th{white-space:nowrap}
