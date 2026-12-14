@@ -89,7 +89,7 @@ async function boot(B,local){
   await loadJs('app.js?v='+V);
   // nút Cập nhật SIS (upload.js) dùng các hàm này
   const encU8=async u=>{const iv=crypto.getRandomValues(new Uint8Array(12));const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},KEY,u));const o=new Uint8Array(12+c.length);o.set(iv);o.set(c,12);return o;};
-  window.WIR={B,local:!!local,remoteRev:REMOTE_REV,localFiles:LOCALF,user:(()=>{try{return sessionStorage.getItem('wir_u')||''}catch(e){return ''}})(),
+  window.WIR={B,local:!!local,relayPass:async()=>{const k=await crypto.subtle.importKey('raw',new Uint8Array(await crypto.subtle.exportKey('raw',KEY)),{name:'HMAC',hash:'SHA-256'},false,['sign']);return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',k,new TextEncoder().encode('wir-relay-v1'))),b=>b.toString(16).padStart(2,'0')).join('');},remoteRev:REMOTE_REV,localFiles:LOCALF,user:(()=>{try{return sessionStorage.getItem('wir_u')||''}catch(e){return ''}})(),
     enc:encU8,dec:async u=>new Uint8Array(await dec(u.buffer.slice(u.byteOffset,u.byteOffset+u.byteLength))),
     saveLocal:v=>idb('put','local',v),
     keepOnce:async()=>{try{if(!sessionStorage.getItem(SK)){sessionStorage.setItem(SK,u8b64(new Uint8Array(await crypto.subtle.exportKey('raw',KEY))));sessionStorage.setItem('wir_once','1');}}catch(e){}}};
@@ -123,6 +123,9 @@ f.onsubmit=async ev=>{ev.preventDefault();err.textContent='';go.disabled=true;go
   const keep=document.getElementById('keep').checked;
   try{KEY=await derive(document.getElementById('us').value,document.getElementById('pw').value);
     try{sessionStorage.setItem('wir_u',document.getElementById('us').value.trim().toLowerCase());}catch(e){}
+    /* 14/12: mật khẩu cầu nối lưu web (Firebase) = PBKDF2(user+mật khẩu), chỉ chủ tài khoản tính được; nằm trong phiên tab này */
+    try{const us=document.getElementById('us').value.trim().toLowerCase(),te=new TextEncoder();const bk=await crypto.subtle.importKey('raw',te.encode(us+'\n'+document.getElementById('pw').value),'PBKDF2',false,['deriveBits']);
+     const rb=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:te.encode('wir-relay-v1|'+us),iterations:200000,hash:'SHA-256'},bk,256));sessionStorage.setItem('wir_rp',Array.from(rb,b=>b.toString(16).padStart(2,'0')).join(''));}catch(e){}
     if(keep){try{sessionStorage.setItem(SK,u8b64(new Uint8Array(await crypto.subtle.exportKey('raw',KEY))));}catch(e){}}
     await open();
   }catch(e){KEY=null;try{sessionStorage.removeItem(SK)}catch(_){}err.textContent=e.message==='pw'?'Sai tài khoản hoặc mật khẩu.':'Không tải được dữ liệu, thử lại.';go.disabled=false;go.textContent='Mở khoá';}

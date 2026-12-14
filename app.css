@@ -272,3 +272,6 @@ table.ot th.srt{cursor:pointer}
 .bdf{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-2);margin-bottom:6px}
 .bdh{display:flex;flex-direction:column;min-height:0}
 .bdh .tbw{max-height:420px;min-height:200px}
+/* 14/12: chỉ tài khoản nhhieu nhập dữ liệu; tài khoản khác chỉ thấy ngày dữ liệu */
+.upbtn.off{border-color:var(--line)!important;color:var(--ink-2)!important;cursor:default;background:#fff!important}
+.upbtn.off svg{display:none}

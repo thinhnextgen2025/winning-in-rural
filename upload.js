@@ -25,7 +25,7 @@ function header(){
  const host=document.querySelector('.pp .hero-tt');if(!host||host.querySelector('.upbtn'))return;
  KINDS.forEach(K=>{const b=$('button','upbtn');b.type='button';b.title=K.t;b.dataset.kind=K.k;
   const tx=$('span','upbt');tx.append($('span','upl',K.l),$('span','upd','Dữ liệu đến '+dmy(dateOf(K.k))));b.append(icon(),tx);
-  b.onclick=()=>pick(K.k);host.appendChild(b);});
+  if(W.user===UPLOADER)b.onclick=()=>pick(K.k);else{b.disabled=true;b.classList.add('off');b.title='Chỉ tài khoản '+UPLOADER+' được nhập dữ liệu';}host.appendChild(b);});
  if(W.local)host.prepend($('span','uplocal','Đang xem bản cập nhật trên máy này, chưa lên web'));
 }
 function icon(){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 16 16');s.setAttribute('aria-hidden','true');
@@ -96,12 +96,12 @@ function preview(m,out){
  di.onchange=draw;draw();
  const msg=$('p','upmsg');const act=$('div','upact');const tok=getTok();
  const bLocal=$('button','upb2','Chỉ áp dụng trên máy này');bLocal.type='button';
- const bAll=$('button','upb1','Áp dụng và lưu lên web'+(tok?'':'…'));bAll.type='button';
- const bTok=$('button','uplink','Đổi GitHub token');bTok.type='button';bTok.hidden=!tok;bTok.onclick=()=>askTok();
+ const bAll=$('button','upb1','Áp dụng và lưu lên web'+(tok||RP()?'':'…'));bAll.type='button';
+ const bTok=$('button','uplink','Đổi GitHub token');bTok.type='button';bTok.hidden=!tok&&!RP();bTok.textContent=RP()?'Lưu bằng GitHub token (dự phòng)':'Đổi GitHub token';bTok.onclick=()=>{if(RP()){bAll.dataset.tok='1';run(true);}else askTok();};
  act.append(bTok,$('span','sp'),bLocal,bAll);
  const tw=$('div','uptw');tw.appendChild(tb);wrap.append(top,tw,msg,act);m.body.replaceChildren(wrap);
  const run=async push=>{bLocal.disabled=bAll.disabled=true;
-  try{let token=null;if(push){token=getTok()||await askTok();if(!token){bLocal.disabled=bAll.disabled=false;return;}}
+  try{let token=null;if(push&&(!RP()||bAll.dataset.tok)){token=getTok()||await askTok();if(!token){bLocal.disabled=bAll.disabled=false;return;}}
    const asOf=di.value;if(!/^\d{4}-\d{2}-\d{2}$/.test(asOf))throw new Error('Ngày số liệu không hợp lệ');
    msg.className='upmsg';msg.textContent='Đang tính lại…';await tick();
    const res=await build(out,choice,asOf,choiceA,names);
@@ -115,7 +115,8 @@ async function commit(res,push,token,msg){
  const encData=await W.enc(new TextEncoder().encode(JSON.stringify(res.B)));
  const pend=Object.entries(W.localFiles||{}).filter(([k])=>res.B.files[k]).map(([url,bin])=>({url,path:res.B.files[url],bin})).concat(res.srcs);
  await W.saveLocal({rev:res.B.data.meta.rev,data:encData,srcs:pend});
- if(push){msg.textContent='Đang lưu lên GitHub…';await tick();await pushGH(token,res,encData,pend);msg.textContent='Đã lưu. Web cập nhật cho mọi người sau khoảng 1 phút. Đang mở bản mới…';}
+ if(push&&!token){await pushRelay(res,encData,pend,msg);msg.textContent='Đã lưu lên web. Mọi người thấy số mới sau khoảng 1 phút. Đang mở bản mới…';}
+ else if(push){msg.textContent='Đang lưu lên GitHub…';await tick();await pushGH(token,res,encData,pend);msg.textContent='Đã lưu. Web cập nhật cho mọi người sau khoảng 1 phút. Đang mở bản mới…';}
  else msg.textContent='Đã áp dụng trên máy này. Đang mở bản mới…';
  try{sessionStorage.setItem('wir_uprep',JSON.stringify(res.report));}catch(e){}
  await W.keepOnce();setTimeout(()=>location.reload(),push?1600:900);}
@@ -161,11 +162,11 @@ function previewSrc(m,st){m.h.textContent=st.K.l;const old=W.B.data.promo||{};
  di.onchange=draw;draw();
  const msg=$('p','upmsg'),act=$('div','upact');const tok=getTok();
  const bLocal=$('button','upb2','Chỉ áp dụng trên máy này');bLocal.type='button';
- const bAll=$('button','upb1','Áp dụng và lưu lên web'+(tok?'':'…'));bAll.type='button';
- const bTok=$('button','uplink','Đổi GitHub token');bTok.type='button';bTok.hidden=!tok;bTok.onclick=()=>askTok();
+ const bAll=$('button','upb1','Áp dụng và lưu lên web'+(tok||RP()?'':'…'));bAll.type='button';
+ const bTok=$('button','uplink','Đổi GitHub token');bTok.type='button';bTok.hidden=!tok&&!RP();bTok.textContent=RP()?'Lưu bằng GitHub token (dự phòng)':'Đổi GitHub token';bTok.onclick=()=>{if(RP()){bAll.dataset.tok='1';run(true);}else askTok();};
  act.append(bTok,$('span','sp'),bLocal,bAll);const tw=$('div','uptw');tw.appendChild(tb);wrap.append(top,warn,tw,msg,act);m.body.replaceChildren(wrap);
  const run=async push=>{bLocal.disabled=bAll.disabled=true;
-  try{let token=null;if(push){token=getTok()||await askTok();if(!token){bLocal.disabled=bAll.disabled=false;return;}}
+  try{let token=null;if(push&&(!RP()||bAll.dataset.tok)){token=getTok()||await askTok();if(!token){bLocal.disabled=bAll.disabled=false;return;}}
    if(!/^\d{4}-\d{2}-\d{2}$/.test(di.value))throw new Error('Ngày số liệu không hợp lệ');if(!cur.length)throw new Error('Không có scheme nào để cập nhật');
    if(st.kind==='p4g'&&(st.warn2||[]).length)throw new Error('Chưa áp dụng: '+st.warn2.join(' · '));
    msg.className='upmsg';msg.textContent='Đang tính lại…';await tick();
@@ -209,6 +210,39 @@ async function build(out,choice,asOf,choiceA,names){
  D.meta=Object.assign({},D.meta||{},{rev:Date.now(),updated:stamp(d),by:W.user||'',file:files.map(f=>f.name).join(' + '),asOf,report:null});
  return {B,report,srcs};}
 function rnd(n){const a=new Uint8Array(n);crypto.getRandomValues(a);return Array.from(a,b=>b.toString(16).padStart(2,'0')).join('').slice(0,n*2>32?32:n*2);}
+
+/* ---- Cầu nối VPS (14/12): lưu lên web không cần token ----
+   Trình duyệt → Firestore (googleapis, máy công ty mở) → VPS ~/apps/wir-relay kiểm giải mã + rev → git push.
+   CHỈ tài khoản nhhieu được nhập/lưu dữ liệu (anh Thịnh 14/12). Firebase: tài khoản cầu nối wir@wir.invalid do VPS tạo, mật khẩu = HMAC(khoá dữ liệu).
+   Gói gửi kèm owner + proof (= wir_rp, PBKDF2 từ mật khẩu nhhieu lúc đăng nhập); VPS ghim sha256(proof) ở lần đầu, sau đó chỉ nhận đúng proof. */
+const UPLOADER='nhhieu';
+const FB={key:'AIzaSyDoKZUBguqHmA137tY-lBLBt4UYFuafF6w',p:'tg3-connect-71f4a0-e0667'};
+const FS='https://firestore.googleapis.com/v1/projects/'+FB.p+'/databases/(default)/documents/';
+const RP=()=>{try{return (W.user===UPLOADER&&sessionStorage.getItem('wir_rp'))||'';}catch(e){return '';}};
+const hex=u=>Array.from(new Uint8Array(u),b=>b.toString(16).padStart(2,'0')).join('');
+async function pushRelay(res,encData,pend,msg){
+ msg.textContent='Đang kết nối…';await tick();
+ const IT=(op,body)=>window.fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+op+'?key='+FB.key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!W.relayPass)throw new Error('Trang chưa tải bản mới: bấm "Khoá", tải lại trang rồi thử lại.');
+ const lr=await IT('signInWithPassword',{email:'wir@wir.invalid',password:await W.relayPass(),returnSecureToken:true}),lj=await lr.json().catch(()=>({}));
+ if(!lr.ok)throw new Error('Không đăng nhập được cầu nối lưu web ('+((lj.error||{}).message||lr.status)+'). Bấm "Khoá", đăng nhập lại rồi thử lại, hoặc dùng "Lưu bằng GitHub token".');
+ const tk=lj.idToken,uid=lj.localId,H={'Authorization':'Bearer '+tk,'Content-Type':'application/json'};
+ const job=uid+'_'+Date.now().toString(36)+rnd(4);
+ const put=async(col,id,fields)=>{for(let a=0;a<4;a++){const r=await window.fetch(FS+col+'?documentId='+encodeURIComponent(id),{method:'POST',headers:H,body:JSON.stringify({fields})});if(r.ok)return;if(r.status<500&&r.status!==429){let m='';try{m=(await r.json()).error.message;}catch(e){}throw new Error('Firestore '+r.status+(m?': '+m:''));}await new Promise(z=>setTimeout(z,1500*(a+1)));}throw new Error('Firestore không trả lời, thử lại sau');};
+ const files=[{path:'data.enc',bin:encData}].concat(pend.map(f=>({path:f.path,bin:f.bin})));
+ const CH=900000;const tasks=[];const man=[];
+ for(let f=0;f<files.length;f++){const s=b64e(files[f].bin);const n=Math.max(1,Math.ceil(s.length/CH));man.push({path:files[f].path,n,sha:hex(await crypto.subtle.digest('SHA-256',files[f].bin))});
+  for(let i=0;i<n;i++)tasks.push([job+'_'+f+'_'+i,s.slice(i*CH,(i+1)*CH)]);}
+ let done=0;const now=()=>({timestampValue:new Date().toISOString()});
+ const worker=async()=>{while(tasks.length){const [id,z]=tasks.shift();await put('w_up',id,{uid:{stringValue:uid},z:{stringValue:z},t:now()});done++;msg.textContent='Đang gửi '+done+'/'+(done+tasks.length)+' phần…';}};
+ await Promise.all([worker(),worker(),worker()]);
+ const m={base:W.remoteRev||0,rev:res.B.data.meta.rev,files:man,label:res.label||'Promotion Online',codes:(res.report||[]).map(r=>r.code),by:W.user||'',owner:W.user||'',proof:RP()};
+ await put('w_job',job,{uid:{stringValue:uid},m:{stringValue:JSON.stringify(m)},t:now()});
+ const t0=Date.now();
+ while(Date.now()-t0<300000){msg.textContent='Đã gửi, VPS đang kiểm và đẩy lên web… '+Math.round((Date.now()-t0)/1000)+' giây';await new Promise(z=>setTimeout(z,3000));
+  const r=await window.fetch(FS+'w_res/'+job,{headers:H,cache:'no-store'});if(r.status===404)continue;if(!r.ok)continue;
+  const d=(await r.json()).fields||{};if(d.ok&&d.ok.booleanValue)return;throw new Error((d.msg&&d.msg.stringValue)||'VPS từ chối bản này');}
+ throw new Error('VPS chưa xác nhận sau 5 phút. Số đã lưu trên máy này; VPS sẽ tự đẩy khi chạy lại. Tải lại trang sau ít phút để kiểm tra, hoặc dùng "Lưu bằng GitHub token".');}
 
 /* ---- GitHub ---- */
 const TK='wir_gh_'+(W.user||'');let TOK=null;
