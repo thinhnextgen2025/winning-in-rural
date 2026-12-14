@@ -146,8 +146,8 @@ document.addEventListener('pointermove',e=>{const b=e.target.closest('[data-tt]'
 
 /* ---------- header ---------- */
 function header(){
- const fl=(PROMO.files||[]).map(f=>`<a data-h="${act(()=>dlSrc(f))}" title="Tải file gốc">${esc(f.name)}</a>`).join(' · ');
- $('asof').innerHTML=ASOF?`Số liệu đến <b>${dmy(ASOF)}</b>${META.updated?' · cập nhật '+esc(META.updated):''}<div class="src">${fl}</div>`:'<span class="red">Chưa có số liệu Promotion Online</span>';}
+ /* 14/12 anh Thịnh: không hiện tên file; ngày dữ liệu từng nguồn nằm trên 3 nút Input (upload.js). File gốc tải ở Promotion detail. */
+ $('asof').innerHTML=ASOF?'':'<span class="red">Chưa có số liệu Promotion Online</span>';}
 async function dlSrc(f){try{const r=await window.fetch(f.url);if(!r.ok)throw new Error();save(f.name,new Blob([await r.arrayBuffer()]));}catch(e){alert('Không tải được file gốc.');}}
 
 /* ---------- filter bar ---------- */
@@ -321,14 +321,14 @@ function drawPanel(){const el=$('panel');
  const capTxt=(()=>{const b=budgetOfScheme(s);if(b&&b.name){const grp=BUDG.find(x=>'B:'+x.id===b.key);const gp=L.filter(z=>grp.codes.includes(z.code)).reduce((a,z)=>a+z.pay,0);return `Nhóm ${esc(b.name)}: ${esc(qty(gp,'đ'))} / ${esc(qty(b.cap,'đ'))} (${pct(gp/b.cap)})`;}
   if(b)return `${esc(qty(personOn()?g.pay:s.pay,b.unit))} / ${esc(qty(b.cap,b.unit))} (${pct((personOn()?g.pay:s.pay)/b.cap)})`;
   if(s.budget&&s.budget.outlet)return `<span class="gry">không có budget</span> · allocation ${vn(s.budget.outlet)} outlet (đang ${vn(s.n)})`;return '<span class="gry">không có budget</span>';})();
- const fileTxt=(PROMO.files||[]).find(f=>f.name===s.file);
+ const fileTxt=(PROMO.files||[]).find(f=>f.name===s.file);const phTxt=s.phFile?(PROMO.files||[]).find(f=>f.name===s.phFile):null;
  const LB=Object.assign({n:'Outlet tham gia',sold:'Active',est:'Estimate',act:'Actual',pass:'Pass'},s.lab||{});
  const box=(lab,cnt,pc,R)=>`<div class="pbx" data-h="${act(()=>openList(s.name+' · '+lab,R))}"><span class="pl">${lab}</span><b class="tnum">${vn(cnt)}${pc!=null?` <small>${pct(pc)}</small>`:''}</b></div>`;
  const vbox=(lab,val,R,sub)=>{const [a,u]=qtyP(val,s.unit);return `<div class="pbx" data-h="${act(()=>openList(s.name+' · '+lab,R))}"><span class="pl">${lab}</span><b class="tnum" title="${esc(qty(val,s.unit))}">${a} <small>${esc(u)}</small></b>${sub.map(t=>`<i>${t}</i>`).join('')}</div>`;};
  el.innerHTML=`<div><div class="crumb">${s.S} › ${s.A} ${A_NAME[s.A]} › ${s.type}${s.aGuess?' <span class="red">(4A tạm xếp)</span>':''}</div>
    <div class="ptitle" style="margin-top:4px">${esc(s.name)} <span class="mute" style="font-size:13px;font-weight:600">${s.S}</span></div>
    <div class="pchips"><span class="st ${k}">${ico(k)}${ST[k].n}</span><span class="pc">#${esc(s.code)}</span><span class="pc">${ddmm(s.t0)} → ${ddmm(s.t1)}</span>${!s.ended&&s.daysLeft!=null?`<span class="pc">còn ${s.daysLeft} ngày</span>`:''}${personOn()?`<span class="pc">${esc(F.sr||(F.ss==='__none'?'Chưa gắn':F.ss))}</span>`:''}</div></div>
-  <details class="more"><summary>Promotion detail</summary><dl class="kv"><dt>Promotion kind</dt><dd>${esc(s.kind)}</dd><dt>Objective</dt><dd>${s.objective&&s.objective.length>2?esc(s.objective):'<span class="red">Trống (file ghi "'+esc(s.objective)+'")</span>'}</dd><dt>Budget</dt><dd>${capTxt}</dd><dt>Số liệu</dt><dd>${dmy(s.asOf)} · ${fileTxt?`<a class="link" data-h="${act(()=>dlSrc(fileTxt))}">${esc(s.file)}</a>`:esc(s.file)}</dd></dl></details>
+  <details class="more"><summary>Promotion detail</summary><dl class="kv"><dt>Promotion kind</dt><dd>${esc(s.kind)}</dd><dt>Objective</dt><dd>${s.objective&&s.objective.length>2?esc(s.objective):'<span class="red">Trống (file ghi "'+esc(s.objective)+'")</span>'}</dd><dt>Budget</dt><dd>${capTxt}</dd><dt>Số liệu</dt><dd>${dmy(s.asOf)} · ${fileTxt?`<a class="link" data-h="${act(()=>dlSrc(fileTxt))}">${esc(s.file)}</a>`:esc(s.file)}</dd>${s.phFile?`<dt>Ảnh trưng bày</dt><dd>${dmy(s.phFrom)} · ${phTxt?`<a class="link" data-h="${act(()=>dlSrc(phTxt))}">${esc(s.phFile)}</a>`:esc(s.phFile)}</dd>`:''}</dl></details>
   <div class="pst"><div class="pg"><div class="pgh">Tracking outlet</div><div class="pgb">
    ${box(LB.n,g.n,null,g.rows)}
    ${box(LB.sold,g.sold,g.n?g.sold/g.n:0,g.rows.filter(r=>r.sold))}</div></div>

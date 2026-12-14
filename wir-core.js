@@ -221,7 +221,7 @@ function merge(old,parsed,files,asOf,map,by){
  parsed=parsed.map(s=>carryPhotos((P.schemes||[]).find(x=>x.code===s.code),s));
  const codes=new Set(parsed.map(s=>s.code));
  P.schemes=(P.schemes||[]).filter(s=>!codes.has(s.code)&&!EXCLUDE[s.code]).concat(parsed.map(s=>Object.assign({},s,{asOf})));
- const fn=new Set(files.map(f=>f.name));P.files=(P.files||[]).filter(f=>!fn.has(f.name)&&P.schemes.some(s=>s.file===f.name||s.phFile===f.name)).concat(files);
+ const fn=new Set(files.map(f=>f.name));P.files=(P.files||[]).filter(f=>!fn.has(f.name)&&(f.keep||P.schemes.some(s=>s.file===f.name||s.phFile===f.name))).concat(files);
  P.asOf=asOf;P.updated=new Date().toISOString();P.by=by||'';return P;}
 /* ngày chốt ở CUỐI tên file: "..._7.12.xlsx" → yyyy-12-07 (năm = năm truyền vào). Không chắc thì trả null để hỏi người dùng. */
 function asOfFromName(n,year){const b=String(n||'').replace(/\.(xlsx|xlsm|xls)$/i,'');
@@ -271,7 +271,127 @@ function snapshot(list,asOf){const sch={};(list||[]).forEach(sc=>{const o={};(sc
  sch[sc.code]={S:sc.S,type:sc.type,unit:sc.unit,n:sc.n,ok:sc.nOk,pay:sc.pay,o};});return {asOf:asOf||'',sch};}
 function addSnapshot(hist,snap){const H=(hist||[]).filter(h=>h.asOf!==snap.asOf);H.push(snap);H.sort((a,b)=>a.asOf<b.asOf?-1:1);return H.slice(-26);}
 
-const API={isMass,EXCLUDE,carryPhotos,TYPES,DEFAULT_TYPE,AS,DEFAULT_A,aOf,suggestName,nameOf,shortKind,gapOf,snapshot,addSnapshot,num,qty,parseSheet,parseWorkbook,guessType,typeOf,compute,issues,merge,months,budgetOf,asOfFromName,
+/* ---------- 14/12 · nguồn ngoài Promotion Online (nút "Input Banquet App tracking" / "Input P4G tracking") ----------
+   Banquet App = file "Home_Delivery_MK1_2_MTD_performance…" (app Mini-banquet, chủ anh Tú): sheet Raw (đơn) + Danh sách (outlet đăng ký Home Delivery).
+     Raw lệch tiêu đề: cột "Volume" là tên SKU, "SL 1" là số két, "SL POS 1" là số quà. Đơn hợp lệ = Đã giao + Đã duyệt + Nợ quà.
+     Home Delivery = Phân loại Activities "Home Delivery" (túi đá). In-home = POS 1 chứa "TRƯNG BÀY TẠI GIA" (hộ = SĐT + tên người nhận).
+   P4G = plan HTT (data.p4g_plan, đọc từ file MKD "Danh sách outlets - Rural (HTT)", sheet Outlets) so với file Tracking Tie-up (sheet S27/S15):
+     TPO cần ký RS, Non-TPO cần ký SE; xét HĐ còn hiệu lực tại ngày số liệu. */
+const SRC_S=[['S27','South 27'],['S15','South 15']];
+const pad2=v=>String(v).padStart(2,'0');
+/* ngày Excel (số serial hoặc chuỗi dd/mm/yyyy [hh:mm[:ss]] / yyyy-mm-dd) → 'yyyy-mm-ddThh:mm:ss' */
+const okD=s=>{const d=new Date(s.slice(0,10)+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===s.slice(0,10)?s:'';};
+function xlTime(v){const r=xlTime0(v);return r?okD(r):'';}
+function xlTime0(v){if(v==null||v==='')return '';if(v instanceof Date&&!isNaN(v))return v.toISOString().slice(0,19);
+ if(typeof v==='number'&&isFinite(v)){const d=new Date(Math.round((v-25569)*864e5));return isNaN(d)?'':d.toISOString().slice(0,19);}
+ const s=String(v).trim();let m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+ if(m)return `${m[3]}-${pad2(m[2])}-${pad2(m[1])}T${pad2(m[4]||0)}:${m[5]||'00'}:${m[6]||'00'}`;
+ m=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/);if(m)return `${m[1]}-${m[2]}-${m[3]}T${m[4]||'00'}:${m[5]||'00'}:${m[6]||'00'}`;return '';}
+const oidOf=v=>{const s=str(v).replace(/\.0+$/,'');return /^\d{8}$/.test(s)?s:'';};
+const nOf=v=>{const x=typeof v==='number'?v:parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(x)?x:0;};
+const vnI=x=>Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+const ddmm=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'';
+const dmyS=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'';
+/* bảng có tiêu đề: tìm dòng tiêu đề trong 12 dòng đầu chứa đủ các cột cần (so sau khi cắt xuống dòng đầu, bỏ khoảng trắng) */
+function table(rows,need){const key=c=>str(c).split(/\r?\n/)[0].trim();
+ for(let i=0;i<Math.min(12,rows.length);i++){const h=(rows[i]||[]).map(key);if(need.every(n=>h.includes(n))){
+  const ix={};h.forEach((n,j)=>{if(n&&ix[n]==null)ix[n]=j;});return {ix,body:rows.slice(i+1),hi:i};}}return null;}
+const SRC_META={
+ HD:{src:'app',fixType:'Sell-out',fixA:'A4',unit:'túi đá',t0:'2026-10-05',t1:null,sheet:'Raw',timingText:'Từ 05/10/2026, chưa có ngày kết thúc',
+  kind:'Home Delivery: mua 1 két/thùng Bivina tặng 1 túi đá 10.000 đ (app Mini-banquet)',
+  lab:{n:'Outlet trong danh sách',sold:'Active (có đơn đã giao)',est:'Túi đá đơn hợp lệ',act:'Túi đá đã giao',pass:'Đã giao'},note:''},
+ INHOME:{src:'app',fixType:'Display',fixA:'A3',unit:'hộ',t0:'2026-12-01',t1:'2026-12-31',sheet:'Raw',timingText:'01/12–31/12/2026',
+  kind:'In-home Visibility: retailer giao ≥5 két Bivina chai cho 1 hộ, chụp ảnh tuần 1 và tuần 3 → 100.000 đ/hộ',
+  lab:{n:'Outlet có đơn',sold:'Có đơn đã giao',est:'Hộ đơn hợp lệ',act:'Hộ đã giao',pass:'Hộ đã giao'},
+  note:'Chưa có ảnh tuần 1 và tuần 3 nên chưa xét điều kiện thưởng 100.000 đ/hộ. Chưa có danh sách đăng ký: chỉ đếm outlet đã có đơn trên app.'},
+ P4G:{src:'p4g',fixType:'Sell-in',fixA:'A3',unit:'outlet',t0:'2026-10-01',t1:'2026-12-31',sheet:'Outlets',timingText:'Q4/2026 (01/10–31/12/2026)',
+  kind:'P4G/TPO theo plan HTT Rural: so danh sách plan (TPO cần ký RS, Non-TPO cần ký SE) với file Tracking Tie-up',
+  lab:{n:'Outlet trong plan',sold:'Có HĐ còn hiệu lực',est:'Plan',act:'Có HĐ còn hiệu lực',pass:'Đúng loại HĐ'},note:''}};
+const SRC_NAMES={HD:'Home Delivery · 1 két/thùng Bivina tặng túi đá 10k',INHOME:'In-home Visibility · Display tại gia Bivina 5 két',P4G:'P4G/TPO so với plan HTT Rural'};
+const isBanquetApp=sheets=>{const r=sheets.find(s=>s.name==='Raw');return !!(r&&table(r.rows,['Outlet ID','Status','SL 1','POS 1','SL POS 1']));};
+/* sheets: [{name,rows}] · OM: data.outlet_map {oid:[S,SS,SR]} → {asOf, rawMax, schemes, errors} */
+function fromBanquetApp(sheets,OM,fileName){
+ const R=sheets.find(s=>s.name==='Raw'),Dn=sheets.find(s=>s.name==='Danh sách');const errors=[];
+ const NEED=['Outlet ID','Outlet name','Date/Time','Status','SL 1','POS 1','SL POS 1','Phân loại Activities','Party owner name','Party owner phone number'];
+ const tr=R&&table(R.rows,NEED);
+ if(!tr)return {errors:['Sheet Raw thiếu cột, cần đủ: '+NEED.join(', ')],schemes:[],fatal:true};
+ const td=Dn&&table(Dn.rows,['Area_Name','Outlet ID','Outlet name','Cancel từ tháng 12']);
+ if(!td)errors.push('Không thấy sheet "Danh sách" (Area_Name, Outlet ID, Cancel từ tháng 12): Home Delivery chỉ lấy outlet có đơn');
+ const I=tr.ix,g=(r,k)=>I[k]==null?null:r[I[k]];
+ const raw=tr.body.map(r=>({oid:oidOf(g(r,'Outlet ID')),name:str(g(r,'Outlet name')),st:str(g(r,'Status')),ket:nOf(g(r,'SL 1')),qua:nOf(g(r,'SL POS 1')),
+  pos:str(g(r,'POS 1')),act:str(g(r,'Phân loại Activities')),dt:xlTime(g(r,'Date/Time')),ph:g(r,'Party owner phone number'),pn:g(r,'Party owner name')})).filter(x=>x.oid);
+ const rawMax=raw.reduce((a,x)=>x.dt>a?x.dt:a,'');const asOf=rawMax.slice(0,10);
+ const OK=['Đã giao','Đã duyệt','Nợ quà'];
+ const agg=rs=>{const acc=rs.filter(x=>OK.includes(x.st)),dl=rs.filter(x=>x.st==='Đã giao');const sm=(a,k)=>a.reduce((s,x)=>s+x[k],0);const ds=rs.map(x=>x.dt).filter(Boolean).sort();
+  return {nOrd:rs.length,nAcc:acc.length,nDel:dl.length,nRej:rs.filter(x=>x.st==='Bị từ chối').length,nNo:rs.filter(x=>x.st==='Nợ quà').length,nApp:rs.filter(x=>x.st==='Đã duyệt').length,
+   eQ:sm(acc,'ket'),eG:sm(acc,'qua'),aQ:sm(dl,'ket'),aG:sm(dl,'qua'),first:ds.length?ds[0].slice(0,10):'',last:ds.length?ds[ds.length-1].slice(0,10):''};};
+ const missOf=a=>{const m=[];if(a.nApp)m.push(a.nApp+' đơn đã duyệt chưa giao');if(a.nNo)m.push('nợ quà '+a.nNo+' đơn');if(a.nRej)m.push(a.nRej+' đơn bị từ chối');return m.join(', ')||'–';};
+ const by=(arr)=>{const m=new Map();arr.forEach(x=>{if(!m.has(x.oid))m.set(x.oid,[]);m.get(x.oid).push(x);});return m;};
+ const Sof=o=>(OM&&OM[o]||[])[0]||'';
+ let ds=[];if(td){const J=td.ix,h=(r,k)=>J[k]==null?null:r[J[k]];const seen=new Set();
+  td.body.forEach(r=>{const oid=oidOf(h(r,'Outlet ID'));if(!oid||seen.has(oid))return;const area=str(h(r,'Area_Name'));if(!SRC_S.some(s=>s[1]===area))return;seen.add(oid);
+   ds.push({oid,area,name:str(h(r,'Outlet name')),inList:str(h(r,'Phân loại Activities')),cancel:str(h(r,'Cancel từ tháng 12'))==='Cancel',tier:str(h(r,'Vol Tier'))});});}
+ const hd=raw.filter(x=>x.act==='Home Delivery');const hdBy=by(hd);
+ const schemes=[];const base=k=>Object.assign({},SRC_META[k],{file:fileName,asOf,errors:[],objective:''});
+ SRC_S.forEach(([S,area])=>{const L=ds.filter(x=>x.area===area);const ids=new Set(L.map(x=>x.oid));
+  const extra=[...hdBy.keys()].filter(o=>!ids.has(o)&&Sof(o)===S);
+  const rows=L.map(x=>Object.assign(agg(hdBy.get(x.oid)||[]),{oid:x.oid,name:x.name,inList:x.inList,cancel:x.cancel,tier:x.tier}))
+   .concat(extra.map(o=>Object.assign(agg(hdBy.get(o)),{oid:o,name:hdBy.get(o)[0].name,inList:'Ngoài danh sách file',cancel:false,tier:''})));
+  const outs=rows.map(r=>{let st=r.aQ>0?'Active':r.nAcc>0?'Có đơn chờ giao':r.nOrd>0?'Chỉ có đơn bị từ chối':'Chưa có đơn';if(r.cancel)st+=' · Cancel từ T12';
+   const note=[];if(r.inList==='Ngoài danh sách file')note.push('Ngoài danh sách đăng ký trong file, có đơn');if(r.tier)note.push('Tier '+r.tier);if(r.nOrd)note.push(`${r.nOrd} đơn (${ddmm(r.first)}–${ddmm(r.last)})`);
+   return {oid:r.oid,name:r.name,dist:'',eQ:r.eQ,eG:r.eG,aQ:r.aQ,aG:r.aG,met:r.aQ>0,pay:r.aG,st,miss:missOf(r),note:note.join(' · '),ph:[]};});
+  schemes.push(Object.assign(base('HD'),{code:'HD-'+S,S,outlets:outs,
+   objective:`Số liệu từ app Mini-banquet (file Home Delivery MK1-2, dòng Raw đến ${ddmm(rawMax)} ${rawMax.slice(11,16)}). Estimate = két/túi của đơn hợp lệ (Đã giao + Đã duyệt + Nợ quà). Actual = két/túi đã giao. Active = outlet có ít nhất 1 đơn đã giao.`}));});
+ const ih=raw.filter(x=>x.pos.toUpperCase().includes('TRƯNG BÀY T'));
+ const hh=rs=>new Set(rs.map(x=>(x.ph==null||x.ph===''?'':String(x.ph))+'|'+str(x.pn).toLowerCase())).size;
+ SRC_S.forEach(([S])=>{const m=by(ih.filter(x=>Sof(x.oid)===S));
+  const outs=[...m.keys()].sort().map(o=>{const rs=m.get(o);const a=agg(rs);const acc=rs.filter(x=>OK.includes(x.st)),dl=rs.filter(x=>x.st==='Đã giao');
+   const st=a.aQ>0?'Đã giao':a.nAcc>0?'Có đơn chờ giao':'Chỉ có đơn bị từ chối';
+   return {oid:o,name:rs[0].name,dist:'',eQ:a.eQ,eG:hh(acc),aQ:a.aQ,aG:hh(dl),met:a.aQ>0,pay:hh(dl),st,miss:missOf(a),note:`${a.nOrd} đơn (${ddmm(a.first)}–${ddmm(a.last)}) · ${vnI(a.aQ)} két đã giao`,ph:[]};});
+  schemes.push(Object.assign(base('INHOME'),{code:'INHOME-'+S,S,outlets:outs,
+   objective:`Số liệu từ app Mini-banquet (POS "BIVINA - TRƯNG BÀY TẠI GIA"), Raw đến ${ddmm(rawMax)} ${rawMax.slice(11,16)}. Estimate = số hộ của đơn hợp lệ, Actual = số hộ đã giao (hộ = người nhận khác nhau, theo SĐT + tên).`}));});
+ const noMap=new Set(raw.filter(x=>(x.act==='Home Delivery'||x.pos.toUpperCase().includes('TRƯNG BÀY T'))&&!Sof(x.oid)).map(x=>x.oid)).size;
+ return {asOf,rawMax,schemes,errors,info:{orders:raw.length,noMap}};}
+/* plan P4G từ file MKD "Danh sách outlets - Rural (HTT)" sheet Outlets → [{oid,name,S,plan,need,tgt,cash,ss,sr}] */
+const isP4GPlan=sheets=>{const o=sheets.find(s=>s.name==='Outlets');return !!(o&&table(o.rows,['OutletID','Activities','AreaName']));};
+function p4gPlanFrom(sheets){const o=sheets.find(s=>s.name==='Outlets');const t=o&&table(o.rows,['OutletID','Activities','AreaName']);if(!t)return null;
+ const I=t.ix,g=(r,k)=>I[k]==null?null:r[I[k]];const out=[];
+ t.body.forEach(r=>{const oid=oidOf(g(r,'OutletID'));if(!oid)return;const act=str(g(r,'Activities')).toUpperCase();if(act!=='P4G TPO'&&act!=='P4G NON TPO')return;
+  const m=str(g(r,'AreaName')).match(/south\s*(\d+)/i);if(!m)return;
+  out.push({oid,name:str(g(r,'OutletName')),S:'S'+m[1],plan:act,need:act==='P4G TPO'?'RS':'SE',tgt:nOf(g(r,'Target Q4/2026')),cash:nOf(g(r,'Cash Q4/2026')),ss:str(g(r,'SS')),sr:str(g(r,'SR/DSM'))});});
+ return out;}
+const isTieup=sheets=>sheets.some(s=>/^S\d+$/.test(s.name.trim())&&table(s.rows,['OutletID','Contract#','TYPE TIE UP']));
+/* tie-up: sheet tên S27/S15 · plan: data.p4g_plan.rows · asOf: ngày số liệu (yyyy-mm-dd) */
+function fromP4G(sheets,plan,fileName,asOf){const errors=[],schemes=[];
+ if(!plan||!plan.length)return {errors:['Chưa có plan P4G: chọn kèm file MKD "Danh sách outlets - Rural (HTT)"'],schemes};
+ const Ss=[...new Set(plan.map(p=>p.S))].sort().reverse();
+ Ss.forEach(S=>{const sh=sheets.find(s=>s.name.trim()===S);const t=sh&&table(sh.rows,['OutletID','Contract#','TYPE TIE UP','Startingdate','Completedate']);
+  if(!t){errors.push('File tie-up không có sheet '+S+' đúng dạng (OutletID, Contract#, TYPE TIE UP, Startingdate, Completedate)');return;}
+  const I=t.ix,g=(r,k)=>I[k]==null?null:r[I[k]];
+  const tie=t.body.map(r=>({oid:oidOf(g(r,'OutletID')),ct:str(g(r,'Contract#')),typ:str(g(r,'TYPE TIE UP')),t0:xlTime(g(r,'Startingdate')).slice(0,10),t1:xlTime(g(r,'Completedate')).slice(0,10),
+   money:nOf(g(r,'Total cash sponsorship')),tm:str(g(r,'Target Monthly')),lic:str(g(r,'License')),ssT:str(g(r,'SE/SS'))})).filter(x=>x.oid);
+  const outs=plan.filter(p=>p.S===S).map(p=>{
+   const c=tie.filter(x=>x.oid===p.oid).map((x,i)=>[x,i]).sort((a,b)=>(a[0].t1||'9999')<(b[0].t1||'9999')?-1:(a[0].t1||'9999')>(b[0].t1||'9999')?1:a[1]-b[1]).map(a=>a[0]);
+   const val=c.filter(x=>x.t0&&x.t1&&x.t0<=asOf&&x.t1>=asOf);let k=null,st;
+   if(val.length){k=val[val.length-1];st=k.typ===p.need?'Đã ký đúng loại':'Ký khác loại';}
+   else if(c.length){k=c[c.length-1];st=k.t1&&k.t1<asOf?'HĐ hết hạn':'HĐ chưa bắt đầu';}else st='Chưa có HĐ';
+   const ok=st==='Đã ký đúng loại'||st==='Ký khác loại',good=st==='Đã ký đúng loại';
+   const miss=good?'–':st==='Ký khác loại'?'cần ký lại '+p.need+' (đang '+k.typ+')':'cần ký '+p.need;
+   let note='Plan '+(p.need==='RS'?'TPO (RS)':'Non-TPO (SE)');
+   if(k&&k.ct)note+=` · HĐ ${k.ct} ${k.typ} ${dmyS(k.t0)}–${dmyS(k.t1)}`+(k.money?` · ${vnI(k.money)} đ`:'');
+   return {oid:p.oid,name:p.name,dist:'',eQ:1,eG:1,aQ:ok?1:0,aG:ok?1:0,met:good,pay:good?1:0,st,miss,note,ph:[]};});
+  schemes.push(Object.assign({},SRC_META.P4G,{code:'P4G-'+S,S,file:fileName,asOf,errors:[],outlets:outs,
+   objective:`Plan: file MKD "Danh sách outlets - Rural (HTT)" (${outs.length} outlet ${S}). Hợp đồng: Tracking Tie-up ngày ${dmyS(asOf)}, xét HĐ còn hiệu lực tại ${dmyS(asOf)}.`}));});
+ return {schemes,errors};}
+/* thay scheme nguồn ngoài (giữ scheme khác), thêm file nguồn, tên + 4A + loại */
+function mergeSrc(old,schemes,files,by){const P=JSON.parse(JSON.stringify(old||{schemes:[],files:[],map:{}}));const codes=new Set(schemes.map(s=>s.code));
+ P.schemes=(P.schemes||[]).filter(s=>!codes.has(s.code)).concat(schemes);
+ const fn=new Set(files.map(f=>f.name));P.files=(P.files||[]).filter(f=>!fn.has(f.name)&&(f.keep||P.schemes.some(s=>s.file===f.name||s.phFile===f.name))).concat(files);
+ P.map=Object.assign({},P.map||{});P.amap=Object.assign({},P.amap||{});P.names=Object.assign({},P.names||{});
+ schemes.forEach(s=>{const k=s.code.split('-')[0];P.map[s.code]=s.fixType;P.amap[s.code]=s.fixA;P.names[s.code]=SRC_NAMES[k]||P.names[s.code]||s.code;});
+ P.updated=new Date().toISOString();P.by=by||P.by||'';return P;}
+
+const API={xlTime,SRC_META,SRC_NAMES,isBanquetApp,fromBanquetApp,isP4GPlan,p4gPlanFrom,isTieup,fromP4G,mergeSrc,isMass,EXCLUDE,carryPhotos,TYPES,DEFAULT_TYPE,AS,DEFAULT_A,aOf,suggestName,nameOf,shortKind,gapOf,snapshot,addSnapshot,num,qty,parseSheet,parseWorkbook,guessType,typeOf,compute,issues,merge,months,budgetOf,asOfFromName,
  computeAll:(promo)=>((promo&&promo.schemes)||[]).filter(s=>!EXCLUDE[s.code]).map(s=>compute(s,promo.map,promo.asOf))};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;
 if(typeof window!=='undefined'){window.PromoCore=API;if(window.__wirStart){const f=window.__wirStart;window.__wirStart=null;f();}}
