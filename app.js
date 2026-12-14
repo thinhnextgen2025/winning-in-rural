@@ -105,7 +105,7 @@ const ico=k=>`<svg width="14" height="14" viewBox="0 0 14 14" role="img" aria-la
 /* % tiến độ: display dùng "đúng tiến độ" (đủ két + đủ ảnh các tháng đã qua), còn lại dùng % Pass */
 function status(s,g){if(s.ended)return 'done';if(s.src&&!s.t1)return s.t0&&s.asOf&&s.t0>s.asOf?'grey':'run';const T=s.tPct||0;if(!T)return 'grey';
  const P=g.n?(s.type==='Display'?g.track:g.ok)/g.n:0;if(P>=1)return 'ok';
- if(s.daysLeft!=null&&s.daysLeft<=7&&P<.8)return 'risk';const R=P/T;return R>=.9?'ok':R>=.6?'slow':'risk';}
+ return tgK(s,g.n,g.sold,g.ok,g.track);} /* 14/12: cùng luật màu timegone với thanh phễu */
 
 /* ---------- bộ lọc ---------- */
 const F={S:'S27',ss:'',sr:'',A:'all',sel:null,tab:'track',view:'fun',issue:'exp'};
@@ -293,7 +293,7 @@ function tree(rows,list){const nd=ndList();
  let any=false;
  AS.filter(a=>F.A==='all'||F.A===a).forEach(a=>{const Ls=list.filter(s=>s.A===a);any=any||Ls.length>0;
   const G=Ls.map(s=>aggOf(s,rows));const o=G.reduce((x,g)=>x+g.n,0),d=G.reduce((x,g)=>x+g.ok,0),na=G.reduce((x,g)=>x+g.sold,0);
-  h+=`<div class="ah${Ls.length?'':' off'}"><span class="a">${a}</span><span class="an">${A_NAME[a]}</span><span class="sum">${Ls.length?`${Ls.length} scheme · Active <b style="color:var(--ink)">${pct(o?na/o:0)}</b> · Pass <b style="color:var(--ink)">${pct(o?d/o:0)}</b>`:'không có scheme có số'}</span></div>`;
+  h+=`<div class="ah${Ls.length?'':' off'}"><span class="a">${a}</span><span class="an">${A_NAME[a]}</span><span class="sum">${Ls.length?`${Ls.length} scheme${['risk','slow','ok'].map(k=>{const c=Ls.filter((z,j)=>!z.ended&&tgOf(z)!=null&&G[j].n&&tgK(z,G[j].n,G[j].sold,G[j].ok,G[j].track)===k).length;return c?` <span title="${TGN[k]}" style="display:inline-flex;align-items:center;gap:3px;margin-left:6px"><i style="width:8px;height:8px;border-radius:2px;background:${TGC[k]};display:inline-block"></i><b style="color:var(--ink)">${c}</b></span>`:'';}).join('')} · Active <b style="color:var(--ink)">${pct(o?na/o:0)}</b> · Pass <b style="color:var(--ink)">${pct(o?d/o:0)}</b>`:'không có scheme có số'}</span></div>`;
   Ls.forEach((s,i)=>{const g=G[i];
    h+=`<div class="sr ${F.sel===s.code?'on':''}" data-h="${act(()=>{F.sel=s.code;P={mode:'scheme'};render();})}">
     <span class="nm" title="${esc(s.name)} · #${s.code}">${esc(s.name)}<span class="ty">${s.type}${F.S==='all'?' · '+s.S:''}</span></span>
@@ -334,7 +334,7 @@ function drawPanel(){const el=$('panel');
  const vbox=(lab,val,R,sub)=>{const [a,u]=qtyP(val,s.unit);return `<div class="pbx" data-h="${act(()=>openList(s.name+' · '+lab,R))}"><span class="pl">${lab}</span><b class="tnum" title="${esc(qty(val,s.unit))}">${a} <small>${esc(u)}</small></b>${sub.map(t=>`<i>${t}</i>`).join('')}</div>`;};
  el.innerHTML=`<div><div class="crumb">${s.S} › ${s.A} ${A_NAME[s.A]} › ${s.type}${s.aGuess?' <span class="red">(4A tạm xếp)</span>':''}</div>
    <div class="ptitle" style="margin-top:4px">${esc(s.name)} <span class="mute" style="font-size:13px;font-weight:600">${s.S}</span></div>
-   <div class="pchips"><span class="st ${k}">${ico(k)}${ST[k].n}</span><span class="pc">#${esc(s.code)}</span><span class="pc">${ddmm(s.t0)} → ${ddmm(s.t1)}</span>${!s.ended&&s.daysLeft!=null?`<span class="pc">còn ${s.daysLeft} ngày</span>`:''}${personOn()?`<span class="pc">${esc(F.sr||(F.ss==='__none'?'Chưa gắn':F.ss))}</span>`:''}</div></div>
+   <div class="pchips"><span class="st ${k}">${ico(k)}${ST[k].n}</span><span class="pc">#${esc(s.code)}</span><span class="pc">${ddmm(s.t0)} → ${ddmm(s.t1)}</span>${!s.ended&&s.daysLeft!=null?`<span class="pc">còn ${s.daysLeft} ngày</span>`:''}${tgOf(s)!=null?`<span class="pc">Timegone ${pct(tgOf(s))} · Active ${pct(g.n?g.sold/g.n:0)} · Pass ${pct(g.n?(s.type==='Display'&&!s.src?g.track:g.ok)/g.n:0)}${s.type==='Display'&&!s.src?' (đúng tiến độ ảnh)':''}</span>`:''}${personOn()?`<span class="pc">${esc(F.sr||(F.ss==='__none'?'Chưa gắn':F.ss))}</span>`:''}</div></div>
   <details class="more"><summary>Promotion detail</summary><dl class="kv"><dt>Promotion kind</dt><dd>${esc(s.kind)}</dd><dt>Objective</dt><dd>${s.objective&&s.objective.length>2?esc(s.objective):'<span class="red">Trống (file ghi "'+esc(s.objective)+'")</span>'}</dd><dt>Budget</dt><dd>${capTxt}</dd><dt>Số liệu</dt><dd>${dmy(s.asOf)} · ${fileTxt?`<a class="link" data-h="${act(()=>dlSrc(fileTxt))}">${esc(s.file)}</a>`:esc(s.file)}</dd>${s.phFile?`<dt>Ảnh trưng bày</dt><dd>${dmy(s.phFrom)} · ${phTxt?`<a class="link" data-h="${act(()=>dlSrc(phTxt))}">${esc(s.phFile)}</a>`:esc(s.phFile)}</dd>`:''}</dl></details>
   <div class="pst"><div class="pg"><div class="pgh">Tracking outlet</div><div class="pgb">
    ${box(LB.n,g.n,null,g.rows)}
