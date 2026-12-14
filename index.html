@@ -63,12 +63,13 @@ async function derive(us,pw){
   let raw;try{raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(e.i)},kek,b64(e.w));}catch(_){throw new Error('pw');}
   return crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},true,['encrypt','decrypt']);
 }
-async function dec(buf){const u=new Uint8Array(buf);return crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(0,12)},KEY,u.subarray(12));}
+async function dec(buf,k){k=k||KEY;if(!k)throw new Error('nokey');const u=new Uint8Array(buf);return crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(0,12)},k,u.subarray(12));}
 async function getBin(p){const r=await OF(p,{cache:'no-cache'});if(!r.ok)throw new Error('net');return r.arrayBuffer();}
 function loadCss(href){return new Promise((res,rej)=>{const l=document.createElement('link');l.rel='stylesheet';l.href=href;l.onload=res;l.onerror=res;document.head.appendChild(l);});}
 function loadJs(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.body.appendChild(s);});}
 
 async function boot(B,local){
+  const K=KEY;BOOTED=true; /* 14/12: giữ khoá riêng cho phiên đã mở, lỗi đăng nhập sau đó không xoá được */
   // B = {data, files}
   document.getElementById('gate').remove();
   const V=Date.now();await loadCss('app.css?v='+V);await loadCss('theme.css?v='+V);
@@ -84,15 +85,15 @@ async function boot(B,local){
   window.claude={use:async k=>k==='downloads'?{save}:null};
   // file nguồn: /_blob/... -> file mã hoá f/*.bin
   window.fetch=async(u,o)=>{const s=typeof u==='string'?u:(u&&u.url)||'';const p=B.files[s];
-    if(!p)return OF(u,o);const plain=await dec(LOCALF[s]?LOCALF[s].buffer.slice(LOCALF[s].byteOffset,LOCALF[s].byteOffset+LOCALF[s].byteLength):await getBin(p));
+    if(!p)return OF(u,o);const plain=await dec(LOCALF[s]?LOCALF[s].buffer.slice(LOCALF[s].byteOffset,LOCALF[s].byteOffset+LOCALF[s].byteLength):await getBin(p),K);
     return new Response(plain,{status:200,headers:{'Content-Type':'application/json'}});};
   await loadJs('app.js?v='+V);
   // nút Cập nhật SIS (upload.js) dùng các hàm này
-  const encU8=async u=>{const iv=crypto.getRandomValues(new Uint8Array(12));const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},KEY,u));const o=new Uint8Array(12+c.length);o.set(iv);o.set(c,12);return o;};
-  window.WIR={B,local:!!local,relayPass:async()=>{const k=await crypto.subtle.importKey('raw',new Uint8Array(await crypto.subtle.exportKey('raw',KEY)),{name:'HMAC',hash:'SHA-256'},false,['sign']);return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',k,new TextEncoder().encode('wir-relay-v1'))),b=>b.toString(16).padStart(2,'0')).join('');},remoteRev:REMOTE_REV,localFiles:LOCALF,user:(()=>{try{return sessionStorage.getItem('wir_u')||''}catch(e){return ''}})(),
-    enc:encU8,dec:async u=>new Uint8Array(await dec(u.buffer.slice(u.byteOffset,u.byteOffset+u.byteLength))),
+  const encU8=async u=>{if(!(K instanceof CryptoKey))throw new Error('Phiên mở khoá bị mất: bấm "Khoá", đăng nhập lại rồi lưu lại.');const iv=crypto.getRandomValues(new Uint8Array(12));const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},K,u));const o=new Uint8Array(12+c.length);o.set(iv);o.set(c,12);return o;};
+  window.WIR={B,local:!!local,relayPass:async()=>{const k=await crypto.subtle.importKey('raw',new Uint8Array(await crypto.subtle.exportKey('raw',K)),{name:'HMAC',hash:'SHA-256'},false,['sign']);return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',k,new TextEncoder().encode('wir-relay-v1'))),b=>b.toString(16).padStart(2,'0')).join('');},remoteRev:REMOTE_REV,localFiles:LOCALF,user:(()=>{try{return sessionStorage.getItem('wir_u')||''}catch(e){return ''}})(),
+    enc:encU8,dec:async u=>new Uint8Array(await dec(u.buffer.slice(u.byteOffset,u.byteOffset+u.byteLength),K)),
     saveLocal:v=>idb('put','local',v),
-    keepOnce:async()=>{try{if(!sessionStorage.getItem(SK)){sessionStorage.setItem(SK,u8b64(new Uint8Array(await crypto.subtle.exportKey('raw',KEY))));sessionStorage.setItem('wir_once','1');}}catch(e){}}};
+    keepOnce:async()=>{try{if(!sessionStorage.getItem(SK)){sessionStorage.setItem(SK,u8b64(new Uint8Array(await crypto.subtle.exportKey('raw',K))));sessionStorage.setItem('wir_once','1');}}catch(e){}}};
   try{await loadJs('wir-core.js?v='+V);await loadJs('upload.js?v='+V);}catch(e){console.error(e);}
 }
 
@@ -110,16 +111,16 @@ async function open(){
   REMOTE_REV=rr0;
   await boot(B,local);
 }
-let REMOTE_REV=0;
+let REMOTE_REV=0,BUSY=null,BOOTED=false;
 const LOCALF={};
 async function tryKept(){
   let raw=null;try{raw=sessionStorage.getItem(SK);}catch(e){}
   if(!raw)return false;
-  try{KEY=await crypto.subtle.importKey('raw',b64(raw),{name:'AES-GCM'},true,['encrypt','decrypt']);await open();try{if(sessionStorage.getItem('wir_once')){sessionStorage.removeItem(SK);sessionStorage.removeItem('wir_once');}}catch(e){}return true;}
-  catch(e){try{sessionStorage.removeItem(SK)}catch(_){}KEY=null;return false;}
+  BUSY=1;try{KEY=await crypto.subtle.importKey('raw',b64(raw),{name:'AES-GCM'},true,['encrypt','decrypt']);await open();try{if(sessionStorage.getItem('wir_once')){sessionStorage.removeItem(SK);sessionStorage.removeItem('wir_once');}}catch(e){}return true;}
+  catch(e){if(BOOTED)return true;try{sessionStorage.removeItem(SK)}catch(_){}KEY=null;return false;}finally{BUSY=null;}
 }
 const f=document.querySelector('#gate form'),err=document.getElementById('err'),go=document.getElementById('go');
-f.onsubmit=async ev=>{ev.preventDefault();err.textContent='';go.disabled=true;go.textContent='Đang mở…';
+f.onsubmit=async ev=>{ev.preventDefault();if(BOOTED)return;if(BUSY){err.textContent='Đang mở phiên trước, chờ chút…';return;}BUSY=1;err.textContent='';go.disabled=true;go.textContent='Đang mở…';
   const keep=document.getElementById('keep').checked;
   try{KEY=await derive(document.getElementById('us').value,document.getElementById('pw').value);
     try{sessionStorage.setItem('wir_u',document.getElementById('us').value.trim().toLowerCase());}catch(e){}
@@ -128,7 +129,7 @@ f.onsubmit=async ev=>{ev.preventDefault();err.textContent='';go.disabled=true;go
      const rb=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:te.encode('wir-relay-v1|'+us),iterations:200000,hash:'SHA-256'},bk,256));sessionStorage.setItem('wir_rp',Array.from(rb,b=>b.toString(16).padStart(2,'0')).join(''));}catch(e){}
     if(keep){try{sessionStorage.setItem(SK,u8b64(new Uint8Array(await crypto.subtle.exportKey('raw',KEY))));}catch(e){}}
     await open();
-  }catch(e){KEY=null;try{sessionStorage.removeItem(SK)}catch(_){}err.textContent=e.message==='pw'?'Sai tài khoản hoặc mật khẩu.':'Không tải được dữ liệu, thử lại.';go.disabled=false;go.textContent='Mở khoá';}
+  }catch(e){console.error(e);if(BOOTED){BUSY=null;return;}KEY=null;try{sessionStorage.removeItem(SK)}catch(_){}BUSY=null;err.textContent=e.message==='pw'?'Sai tài khoản hoặc mật khẩu.':'Không tải được dữ liệu, thử lại.';go.disabled=false;go.textContent='Mở khoá';}
 };
 tryKept();
 })();
