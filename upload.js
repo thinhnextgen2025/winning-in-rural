@@ -6,6 +6,9 @@
 (function(){
 'use strict';
 const W=window.WIR,C=window.PromoCore;if(!W||!C)return;
+/* rev của bản đang xem (bản trên máy = bản mình vừa lưu, web chưa kịp cập nhật) */
+const SHOWN=+((W.B.data.meta||{}).rev)||0;
+const BASES=()=>[W.remoteRev||0].concat(W.local&&SHOWN?[SHOWN]:[]);
 const REPO='thinhnextgen2025/winning-in-rural',BR='main';
 const $=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;};
 const vn=n=>n==null?'–':Number(n).toLocaleString('vi-VN');
@@ -26,7 +29,6 @@ function header(){
  KINDS.forEach(K=>{const b=$('button','upbtn');b.type='button';b.title=K.t;b.dataset.kind=K.k;
   const tx=$('span','upbt');tx.append($('span','upl',K.l),$('span','upd','Dữ liệu đến '+dmy(dateOf(K.k))));b.append(icon(),tx);
   if(W.user===UPLOADER)b.onclick=()=>pick(K.k);else{b.disabled=true;b.classList.add('off');b.title='Chỉ tài khoản '+UPLOADER+' được nhập dữ liệu';}host.appendChild(b);});
- if(W.local)host.prepend($('span','uplocal','Đang xem bản cập nhật trên máy này, chưa lên web'));
 }
 function icon(){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 16 16');s.setAttribute('aria-hidden','true');
  s.innerHTML='<path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';return s;}
@@ -119,7 +121,12 @@ async function commit(res,push,token,msg){
  else if(push){msg.textContent='Đang lưu lên GitHub…';await tick();await pushGH(token,res,encData,pend);msg.textContent='Đã lưu. Web cập nhật cho mọi người sau khoảng 1 phút. Đang mở bản mới…';}
  else msg.textContent='Đã áp dụng trên máy này. Đang mở bản mới…';
  try{sessionStorage.setItem('wir_uprep',JSON.stringify(res.report));}catch(e){}
- await W.keepOnce();setTimeout(()=>location.reload(),push?1600:900);}
+ if(push)await waitWeb(res.B.data.meta.rev,msg);
+ await W.keepOnce();setTimeout(()=>location.reload(),push?600:900);}
+/* chờ web (GitHub Pages) có đúng bản vừa lưu rồi mới tải lại, để mọi chỗ đều là số trên web */
+async function waitWeb(rev,msg){const t0=Date.now();
+ while(Date.now()-t0<180000){try{const r=await fetch('rev.txt?t='+Date.now(),{cache:'no-store'});if(r.ok&&+(await r.text()).trim()>=rev){msg.textContent='Đã lên web. Đang mở bản mới…';return;}}catch(e){}
+  msg.textContent='Đã lưu. Đang chờ web cập nhật cho mọi người… '+Math.round((Date.now()-t0)/1000)+' giây';await new Promise(z=>setTimeout(z,4000));}}
 
 /* ---- Banquet App / P4G ---- */
 const rowsOf=(X,wb)=>wb.SheetNames.filter(n=>wb.Sheets[n]).map(n=>{const ws=wb.Sheets[n];return {name:n,rows:X.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:true})};});
@@ -236,7 +243,7 @@ async function pushRelay(res,encData,pend,msg){
  let done=0;const now=()=>({timestampValue:new Date().toISOString()});
  const worker=async()=>{while(tasks.length){const [id,z]=tasks.shift();await put('w_up',id,{uid:{stringValue:uid},z:{stringValue:z},t:now()});done++;msg.textContent='Đang gửi '+done+'/'+(done+tasks.length)+' phần…';}};
  await Promise.all([worker(),worker(),worker()]);
- const m={base:W.remoteRev||0,rev:res.B.data.meta.rev,files:man,label:res.label||'Promotion Online',codes:(res.report||[]).map(r=>r.code),by:W.user||'',owner:W.user||'',proof:RP()};
+ const m={base:W.remoteRev||0,bases:BASES(),rev:res.B.data.meta.rev,files:man,label:res.label||'Promotion Online',codes:(res.report||[]).map(r=>r.code),by:W.user||'',owner:W.user||'',proof:RP()};
  await put('w_job',job,{uid:{stringValue:uid},m:{stringValue:JSON.stringify(m)},t:now()});
  const t0=Date.now();
  while(Date.now()-t0<300000){msg.textContent='Đã gửi, VPS đang kiểm và đẩy lên web… '+Math.round((Date.now()-t0)/1000)+' giây';await new Promise(z=>setTimeout(z,3000));
@@ -266,7 +273,7 @@ async function gh(t,path,method,body){const r=await window.fetch('https://api.gi
 async function pushGH(t,res,encData,pend){
  const ref=await gh(t,'/git/ref/heads/'+BR);const head=ref.object.sha;
  let remoteRev=0;try{const f=await gh(t,'/contents/rev.txt?ref='+head);remoteRev=+atob(f.content.replace(/\n/g,'')).trim()||0;}catch(e){if(e.status!==404)throw e;}
- if(remoteRev!==(W.remoteRev||0))throw new Error('Trên web đã có bản mới hơn (vừa có người cập nhật). Tải lại trang rồi upload lại để không ghi đè số của họ.');
+ if(!BASES().includes(remoteRev))throw new Error('Trên web đã có bản mới hơn (vừa có người cập nhật). Tải lại trang rồi upload lại để không ghi đè số của họ.');
  const cm=await gh(t,'/git/commits/'+head);
  const blob=async u8=>(await gh(t,'/git/blobs','POST',{content:b64e(u8),encoding:'base64'})).sha;
  const items=[{path:'data.enc',mode:'100644',type:'blob',sha:await blob(encData)},{path:'rev.txt',mode:'100644',type:'blob',sha:await blob(new TextEncoder().encode(String(res.B.data.meta.rev)+'\n'))}];
