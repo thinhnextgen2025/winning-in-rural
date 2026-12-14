@@ -119,7 +119,7 @@ function aggOf(s,rows){const R=rows.filter(r=>r.s===s);const g={n:R.length,nE:0,
  R.forEach(r=>{if(r.est>0)g.nE++;if((r.o.sys||0)>0)g.nA++;if(r.sold)g.sold++;if(r.met)g.ok++;if(r.track)g.track++;g.pay+=r.pay;g.est+=r.est;g.sys+=r.o.sys||0;});
  if(!personOn()&&s.capped!=null)g.pay=s.pay;g.st=status(s,g);return g;}
 function schemesF(rows){const set=new Set(rows.map(r=>r.s));return L.filter(s=>inS(s)&&inA(s)&&(set.has(s)||(!personOn()&&s.n===0)))
- .sort((a,b)=>AS.indexOf(a.A)-AS.indexOf(b.A)||TYPES.indexOf(a.type)-TYPES.indexOf(b.type)||(a.S<b.S?-1:a.S>b.S?1:0)||(a.t0<b.t0?-1:1));}
+ .sort((a,b)=>AS.indexOf(a.A)-AS.indexOf(b.A)||TYPES.indexOf(a.type)-TYPES.indexOf(b.type)||(/^TONT/i.test(a.name||'')-/^TONT/i.test(b.name||''))||(a.S<b.S?-1:a.S>b.S?1:0)||(a.t0<b.t0?-1:1));}
 /* S của hạng mục: chuỗi hoặc mảng (ví dụ display tại gia áp cả S15 và S27) */
 const itemS=x=>[].concat(x.S||'S27');
 /* 14/12: xét theo từng S và scheme phải có outlet (S27 có số không làm mất dòng đỏ của S15) */

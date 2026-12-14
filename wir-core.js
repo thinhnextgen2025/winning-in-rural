@@ -252,7 +252,7 @@ function suggestName(sc){const k=shortKind(sc.kind);const biv=/bix|bxb|bivina/i.
  const one=sc.t0&&sc.t1&&sc.t0.slice(0,7)===sc.t1.slice(0,7)?' T'+(+sc.t0.slice(5,7)):'';
  let m=/chỉ tiêu doanh số\s*([\d.,]+)/i.exec(k);
  if(m){const v=num(m[1]);const kk=v>=1000?(v/1000)+'K':String(v);
-  const br=/heineken|tiger/i.test(k)?'HNK/Tiger':/larue|bivina|bia vi[eệ]t/i.test(k)?'Larue/Bivina/BV':/hvn/i.test(k)?'all HVN':'';
+  const br=/heineken|tiger/i.test(k)?'Heineken/Tiger':/larue|bivina|bia vi[eệ]t/i.test(k)?'Larue/Bivina/BV':/hvn/i.test(k)?'all HVN':'';
   return ('TIP '+kk+' '+br).trim()+one;}
  m=/tặng\s*(\d+)\s*chiller/i.exec(k);
  if(m){const n=(/mua\s*(\d+)/i.exec(k)||[])[1]||'1';return 'Distribution '+(biv?'Bivina '+n+' két BIX/BXB':n+' két')+' + '+m[1]+' chiller';}
@@ -307,7 +307,7 @@ const SRC_META={
  P4G:{src:'p4g',fixType:'Sell-in',fixA:'A3',unit:'outlet',t0:'2026-10-01',t1:'2026-12-31',sheet:'Outlets',timingText:'Q4/2026 (01/10–31/12/2026)',
   kind:'P4G/TPO theo plan HTT Rural: so danh sách plan (TPO cần ký RS, Non-TPO cần ký SE) với file Tracking Tie-up',
   lab:{n:'Outlet trong plan',sold:'Có HĐ còn hiệu lực',est:'Plan',act:'Có HĐ còn hiệu lực',pass:'Đã ký HĐ'},note:''}};
-const SRC_NAMES={HD:'Home Delivery · 1 két/thùng Bivina tặng túi đá 10k',INHOME:'In-home Visibility · Display tại gia Bivina 5 két',P4G:'P4G/TPO so với plan HTT Rural'};
+const SRC_NAMES={HD:'Home Delivery · 1 két/thùng Bivina tặng túi đá 10k',INHOME:'In-home Visibility · Display tại gia Bivina 5 két',P4G:'P4G/TPO'};
 const isBanquetApp=sheets=>{const r=sheets.find(s=>s.name==='Raw');return !!(r&&table(r.rows,['Outlet ID','Status','SL 1','POS 1','SL POS 1']));};
 /* sheets: [{name,rows}] · OM: data.outlet_map {oid:[S,SS,SR]} → {asOf, rawMax, schemes, errors} */
 function fromBanquetApp(sheets,OM,fileName){
