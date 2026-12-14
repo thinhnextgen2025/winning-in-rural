@@ -86,7 +86,7 @@ L.forEach(s=>{const a=C.aOf(s,PROMO.amap);s.A=a.a;s.aGuess=a.guess;s.name=C.name
 const SCH=new Map(L.map(s=>[s.code,s]));
 const who=oid=>{const m=OMAP[oid];return m&&m[1]?{ss:m[1],sr:m[2]||''}:{ss:'',sr:''};};
 const ROWS=[];L.forEach(s=>s.outlets.forEach(o=>{const w=o.ss?{ss:o.ss,sr:o.sr||""}:who(o.oid);
- ROWS.push({s,o,oid:o.oid,S:s.S,A:s.A,type:s.type,ss:w.ss,sr:w.sr,met:s.type==='Display'?!!o.okAll:!!o.met,track:s.type==='Display'?!!o.onTrack:!!o.met,sold:(o.aQ||0)>0,pay:o.pay||0,est:o.eG||0,g:C.gapOf(o,s)});}));
+ ROWS.push({s,o,oid:o.oid,S:s.S,A:s.A,type:s.type,ss:w.ss,sr:w.sr,met:s.type==='Display'&&!s.src?!!o.onTrack:s.type==='Display'?!!o.okAll:!!o.met,track:s.type==='Display'?!!o.onTrack:!!o.met,sold:(o.aQ||0)>0,pay:s.type==='Display'&&!s.src?(o.onTrack?(o.pay||o.eG||0):0):(o.pay||0),est:o.eG||0,g:C.gapOf(o,s)});}));
 const ISSC=C.issues(L);
 /* bản chụp tuần trước: gần nhất có ngày < ngày hiện tại */
 const PREV=HIST.filter(h=>h.asOf&&h.asOf<ASOF).sort((a,b)=>a.asOf<b.asOf?1:-1)[0]||null;
@@ -344,7 +344,7 @@ function drawPanel(){const el=$('panel');
    ${vbox(LB.pass,g.pay,g.rows.filter(r=>r.met),[vn(g.ok)+' outlet'].concat(g.est?[pct(g.pay/g.est)+' est.']:[]))}</div>
   ${s.note?`<div class="cap" style="color:var(--red-text);font-weight:600;margin-top:6px">${esc(s.note)}</div>`:''}${s.phFrom?`<div class="cap" style="color:var(--red-text);font-weight:600;margin-top:6px">Ảnh trưng bày lấy từ file ngày ${esc(dmy(s.phFrom))}: file số liệu ngày ${esc(dmy(s.asOf))} không có dòng ảnh.</div>`:''}
   ${s.capped!=null&&!personOn()?'<div class="cap red">Pass đã chặn ở trần '+esc(qty(s.capped,s.unit))+'</div>':''}
-  ${s.type==='Display'&&!s.src?`<div class="legend" style="gap:14px;flex-wrap:wrap"><span>Đủ két <b class="link" style="color:var(--ink)" data-h="${act(()=>openList(s.name+' · đủ két',g.rows.filter(r=>r.o.met)))}">${vn(g.rows.filter(r=>r.o.met).length)}</b>/${vn(g.n)}</span><span>Đúng tiến độ ảnh <b class="link" style="color:var(--ink)" data-h="${act(()=>openList(s.name+' · đúng tiến độ',g.rows.filter(r=>r.track)))}">${vn(g.track)}</b>/${vn(g.n)}</span></div>`:''}
+  ${s.type==='Display'&&!s.src?`<div class="legend" style="gap:14px;flex-wrap:wrap"><span>Đủ két <b class="link" style="color:var(--ink)" data-h="${act(()=>openList(s.name+' · đủ két',g.rows.filter(r=>r.o.met)))}">${vn(g.rows.filter(r=>r.o.met).length)}</b>/${vn(g.n)}</span><span>Đúng tiến độ ảnh = Pass <b class="link" style="color:var(--ink)" data-h="${act(()=>openList(s.name+' · đúng tiến độ',g.rows.filter(r=>r.track)))}">${vn(g.track)}</b>/${vn(g.n)}</span><span>Đã đủ ảnh cả kỳ <b class="link" style="color:var(--ink)" data-h="${act(()=>openList(s.name+' · đủ cả kỳ',g.rows.filter(r=>r.o.okAll)))}">${vn(g.rows.filter(r=>r.o.okAll).length)}</b>/${vn(g.n)}</span></div>`:''}
   <div class="bdv"><div class="sec-t"><span>THEO ${PV.by==='ss'?'SS':PV.by==='sr'?'SR':'OUTLET'}${PV.ss&&PV.by!=='ss'?' · '+esc(PV.ss):''}</span>
    <span class="seg sm">${[['ss','SS'],['sr','SR'],['ol','Outlet']].map(([k,l])=>`<button type="button" class="${PV.by===k?'on':''}" data-h="${act(()=>{PV.by=k;if(k==='ss')PV.ss=null;drawPanel();})}">${l}</button>`).join('')}</span></div>
    ${PV.ss&&PV.by!=='ss'?`<div class="bdf"><span>Đang lọc SS <b>${esc(PV.ss)}</b></span><a class="link" data-h="${act(()=>{PV.ss=null;drawPanel();})}">bỏ lọc ×</a></div>`:''}
