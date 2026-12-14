@@ -30,7 +30,12 @@ async function read(fs){const m=modal('Đang đọc '+fs.length+' file…');
    const sheets=wb.SheetNames.map(n=>{const ws=wb.Sheets[n];const o=ws['!ref']?X.utils.decode_range(ws['!ref']).s:{r:0,c:0};
     return {name:n,rows:X.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:true}),merges:(ws['!merges']||[]).map(m=>({s:{r:m.s.r-o.r,c:m.s.c-o.c},e:{r:m.e.r-o.r,c:m.e.c-o.c}}))};});
    const P=C.parseWorkbook(sheets,f.name);out.push({file:f,buf,schemes:P});}
-  if(!out.some(o=>o.schemes.some(s=>!s.errors.length))){m.body.replaceChildren($('p','uperr','Không thấy sheet nào dạng "Outlet Promotion Payment" (cần Group No, Timing, S/No, ID…).'));return;}
+  /* trùng code giữa các file trong cùng lần upload: chỉ giữ sheet đầu tiên */
+  const seen=new Set();out.forEach(o=>{const dups=(o.schemes.dups||[]).slice();
+   const keep=o.schemes.filter(s=>{if(s.errors.length)return true;if(seen.has(s.code)){dups.push({code:s.code,sheet:o.file.name+' / '+s.sheet});return false;}seen.add(s.code);return true;});
+   keep.excluded=o.schemes.excluded||[];keep.dups=dups;o.schemes=keep;});
+  const exc=[].concat(...out.map(o=>o.schemes.excluded||[]));
+  if(!out.some(o=>o.schemes.some(s=>!s.errors.length))){m.body.replaceChildren($('p','uperr',exc.length?'File chỉ có scheme không theo dõi trên web Winning Rural ('+exc.map(e=>e.code+' '+e.why).join(', ')+'). Không có gì để cập nhật.':'Không thấy sheet nào dạng "Outlet Promotion Payment" (cần Group No, Timing, S/No, ID…).'));return;}
   preview(m,out);
  }catch(e){console.error(e);m.body.replaceChildren($('p','uperr','Không đọc được file: '+e.message));}}
 // expose cho test tự động
@@ -52,6 +57,13 @@ function preview(m,out){
  const names={};all.forEach(s=>{names[s.code]=C.nameOf(s,old.names);});
  const choice={},choiceA={};all.forEach(s=>{choice[s.code]=C.typeOf(s,old.map);choiceA[s.code]=C.aOf(Object.assign({},s,{type:choice[s.code]}),old.amap).a;});
  const wrap=$('div');const top=$('div','uptop');
+ /* 14/12: báo sheet bị bỏ (Mass Display) và sheet trùng code; ảnh trưng bày giữ từ bản cũ nếu file mới không có dòng ảnh */
+ const exc=[].concat(...out.map(o=>(o.schemes.excluded||[]).map(e=>e.code+' ('+e.why+', sheet '+e.sheet+')')));
+ const dup=[].concat(...out.map(o=>(o.schemes.dups||[]).map(e=>e.code+' (sheet '+e.sheet+')')));
+ const noPh=all.filter(s=>!s.errors.length&&!(s.outlets||[]).some(x=>(x.ph||[]).length)&&(old.schemes||[]).some(x=>x.code===s.code&&(x.outlets||[]).some(y=>(y.ph||[]).length))).map(s=>s.code);
+ const warn=[];if(exc.length)warn.push('Bỏ qua, không theo dõi: '+exc.join(', ')+'.');if(dup.length)warn.push('Sheet trùng code, chỉ lấy sheet đầu: '+dup.join(', ')+'.');
+ if(noPh.length)warn.push('File không có dòng ảnh trưng bày cho '+noPh.join(', ')+': khi áp dụng sẽ giữ ảnh của bản cũ (Pass ở bảng dưới đã tính ảnh cũ).');
+ if(warn.length)wrap.appendChild($('p','upnote uperr',warn.join(' ')));
  const dl=$('label','update');dl.append($('span',null,'Số liệu đến ngày'));const di=$('input');di.type='date';di.value=as||todayIso;dl.appendChild(di);
  if(!as)di.style.borderColor='#B42318';
  top.append($('p','upnote'+(as?'':' uperr'),(as?'Ngày đoán từ cuối tên file (ví dụ _7.12), kiểm lại trước khi áp dụng. ':'Không đoán được ngày từ tên file: nhập ngày số liệu ở ô bên phải. ')+'Scheme có trong file sẽ thay bằng số mới, scheme khác giữ nguyên. Loại scheme đã đoán sẵn, sửa được nếu sai.'),dl);
@@ -61,7 +73,7 @@ function preview(m,out){
  function draw(){body.replaceChildren();const asOf=di.value||todayIso;
   out.forEach(o=>o.schemes.forEach(s=>{const tr=$('tr');
    if(s.errors.length){tr.append($('td',null,o.file.name),$('td','mono',s.code),$('td',null,s.S),$('td','uperr',s.errors.join('; ')));const td=$('td');td.colSpan=7;tr.appendChild(td);body.appendChild(tr);return;}
-   const r=C.compute(Object.assign({},s,{asOf}),{[s.code]:choice[s.code]},asOf);
+   const r=C.compute(Object.assign({},C.carryPhotos((old.schemes||[]).find(x=>x.code===s.code),s),{asOf}),{[s.code]:choice[s.code]},asOf);
    const sel=$('select');C.TYPES.forEach(t=>sel.appendChild(new Option(t,t)));sel.value=choice[s.code];sel.onchange=()=>{choice[s.code]=sel.value;draw();};sel.setAttribute('aria-label','Loại của '+s.code);
    const tdT=$('td');tdT.appendChild(sel);
    const selA=$('select');C.AS.forEach(a=>selA.appendChild(new Option(a,a)));selA.value=choiceA[s.code];selA.onchange=()=>{choiceA[s.code]=selA.value;};selA.setAttribute('aria-label','4A của '+s.code);
@@ -109,7 +121,7 @@ async function build(out,choice,asOf,choiceA,names){
  // bản chụp để so tuần sau (khoá = ngày số liệu)
  D.promo_hist=C.addSnapshot(D.promo_hist,C.snapshot(C.computeAll(D.promo),asOf));
  // file nguồn cũ không còn scheme nào dùng thì bỏ khỏi danh sách tải
- const used=new Set(D.promo.files.map(f=>f.url));Object.keys(B.files).forEach(u=>{if((W.B.data.promo&&W.B.data.promo.files||[]).some(f=>f.url===u)&&!used.has(u))delete B.files[u];});
+ const used=new Set(D.promo.files.map(f=>f.url));/* merge() đã giữ file là nguồn ảnh (phFile) */Object.keys(B.files).forEach(u=>{if((W.B.data.promo&&W.B.data.promo.files||[]).some(f=>f.url===u)&&!used.has(u))delete B.files[u];});
  const d=new Date();
  const report=D.promo.schemes.filter(s=>parsed.some(p=>p.code===s.code)).map(s=>{const r=C.compute(s,D.promo.map,asOf);return {code:r.code,S:r.S,type:r.type,name:C.nameOf(r,D.promo.names),n:r.n,ok:r.nOk,pay:r.pay,unit:r.unit};});
  D.meta=Object.assign({},D.meta||{},{rev:Date.now(),updated:stamp(d),by:W.user||'',file:files.map(f=>f.name).join(' + '),asOf,report:null});

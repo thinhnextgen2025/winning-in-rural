@@ -12,7 +12,9 @@ const TYPES=['Sell-in','Sell-out','Display','Khác'];
 /* loại đã xác nhận với anh Thịnh; code mới thì đoán theo chữ, người upload sửa được */
 const DEFAULT_TYPE={'136235':'Sell-in','136572':'Sell-in','136568':'Display',
  '137167':'Sell-in','137169':'Sell-in','137760':'Sell-in','137761':'Sell-in','136471':'Sell-in',
- '137465':'Sell-out','137466':'Sell-out','137481':'Sell-out','137540':'Sell-out','136473':'Display','137216':'Display'};
+ '137465':'Sell-out','137466':'Sell-out','137481':'Sell-out','137540':'Sell-out','136473':'Display','137216':'Display','137804':'Sell-out'};
+/* anh Thịnh 14/12: Mass Display (137221/137250, MKD Buy & Display Small Outlet) KHÔNG theo dõi trên web WR → bỏ qua khi đọc file */
+const EXCLUDE={'137221':'Mass Display','137250':'Mass Display'};
 
 const str=v=>v==null?'':String(v).trim();
 /* đọc 1 con số dạng chữ: "1,180" "1.000.000" "1.5" "1,5" "-3" */
@@ -100,19 +102,23 @@ function parseSheet(name,rows,fileName,merges){
  return sc;
 }
 /* giữ mọi sheet có dạng Outlet Promotion Payment (kể cả 0 outlet) để số cũ không còn sót */
-function parseWorkbook(sheets,fileName){return sheets.map(s=>parseSheet(s.name,s.rows,fileName,s.merges)).filter(s=>!s.errors.length||s.kind||s.timingText);}
+/* 14/12: bỏ scheme không theo dõi (EXCLUDE / Mass Display) và bỏ sheet trùng Group No (giữ sheet đầu). Danh sách bị bỏ ở .excluded / .dups */
+function parseWorkbook(sheets,fileName){const all=sheets.map(s=>parseSheet(s.name,s.rows,fileName,s.merges)).filter(s=>!s.errors.length||s.kind||s.timingText);
+ const out=[],seen=new Set();out.excluded=[];out.dups=[];
+ all.forEach(s=>{if(EXCLUDE[s.code]||isMass(s)){out.excluded.push({code:s.code,sheet:s.sheet,why:EXCLUDE[s.code]||'Mass Display'});return;}
+  if(!s.errors.length&&seen.has(s.code)){out.dups.push({code:s.code,sheet:s.sheet});return;}if(!s.errors.length)seen.add(s.code);out.push(s);});
+ return out;}
 
 /* ---------- phân loại ---------- */
-/* Mass Display (Buy & Display Small Outlet, Trade 05/11): mua 10/20 thùng HVN + trưng bày cây, nhận 1/2 thùng BVN/tháng.
-   Anh Thịnh 08/12: đưa vào Winning in Rural, xếp A3, loại Display, kể cả khi tên trên Promotion Online không có "Winning Rural". */
-function isMass(sc){return /mass\s*display|small\s*outlet/i.test(str(sc.kind)+' '+str(sc.objective)+' '+str(sc.sheet));}
+/* Mass Display (Buy & Display Small Outlet, Trade 05/11). Anh Thịnh 14/12: không theo dõi trên web WR (xem EXCLUDE). */
+function isMass(sc){return /mass\s*display|display\s*small\s*outlet/i.test(str(sc.kind)+' '+str(sc.objective)+' '+str(sc.sheet));}
 function guessType(sc){const t=(sc.kind+' '+sc.objective).toLowerCase();
  if(isMass(sc))return 'Display';
  if(/trưng bày|chụp hình|display/.test(t)||sc.photoForm)return 'Display';
  if(/chỉ tiêu doanh số|target|chiller/.test(t))return 'Sell-in';
  if(/uống|tặng\s*\d*\s*(lon|ly|chai)|sampling|\btme\b|sell.?out/.test(t))return 'Sell-out';
  return 'Khác';}
-function typeOf(sc,map){const m=(map&&map[sc.code])||DEFAULT_TYPE[sc.code];return m&&TYPES.includes(m)?m:guessType(sc);}
+function typeOf(sc,map){if(sc.src&&sc.fixType)return sc.fixType;const m=(map&&map[sc.code])||DEFAULT_TYPE[sc.code];return m&&TYPES.includes(m)?m:guessType(sc);}
 function unitOf(sc,type){const t=(sc.kind+' '+sc.objective).toLowerCase();
  const mx=Math.max(0,...sc.outlets.map(o=>o.eG));
  if(mx>=1000||(sc.gCol==='cash'&&type==='Display'&&mx>=1000))return 'đ';
@@ -133,8 +139,13 @@ function compute(sc,map,asOfDefault){
  const type=typeOf(sc,map);const asOf=sc.asOf||asOfDefault||'';
  const span=months(sc.t0,sc.t1);const asM=asOf.slice(0,7);
  const past=span.filter(m=>m<asM);const ended=!!(sc.t1&&asOf&&sc.t1<asOf);
- const unit=unitOf(sc,type);
+ const unit=sc.src&&sc.unit?sc.unit:unitOf(sc,type);
+ /* 14/12 · scheme ngoài Promotion Online (src: 'app' = app Mini-banquet: Home Delivery, In-home; 'p4g' = P4G so với plan HTT).
+    Số đã tính sẵn lúc dựng (met, pay, st, note); không áp luật két/ảnh của Promotion Online. */
  const O=sc.outlets.map(o=>{const r=Object.assign({},o);
+  if(sc.src){r.met=!!o.met;r.pay=o.pay||0;r.st=o.st||'';r.e0=false;
+   if(type==='Display'){r.okAll=r.onTrack=r.met;r.phPast=r.phFull=true;r.phM=[];r.phMN=0;r.phN=0;r.phX=0;r.phOut=0;r.phNeed=0;}
+   r.sys=o.aG||0;return r;}
   r.e0=o.eQ===0&&o.eG>0;                    // estimate két = 0 mà vẫn có estimate chi
   r.met=r.e0?o.aQ>=0:(o.eQ>0&&o.aQ>=o.eQ);
   if(type==='Sell-in'){r.pay=r.met?o.eG:0;r.st=r.met?'Đạt':o.aQ>0?'Chưa đạt':'Chưa bán';}
@@ -152,12 +163,12 @@ function compute(sc,map,asOfDefault){
  const nOk=type==='Display'?O.filter(o=>o.okAll).length:O.filter(o=>o.met).length;
  const budget=budgetOf(sc.objective);
  const res={code:sc.code,sheet:sc.sheet,S:sc.S,type,unit,file:sc.file,asOf,brand:sc.brand,timingText:sc.timingText,t0:sc.t0,t1:sc.t1,kind:sc.kind,objective:sc.objective,note9:sc.note9,
-  span,past,ended,budget,outlets:O,
+  span,past,ended,budget:sc.src?{}:budget,outlets:O,src:sc.src||'',fixA:sc.fixA||'',fixType:sc.fixType||'',lab:sc.lab||null,note:sc.note||'',phFrom:sc.phFrom||'',phFile:sc.phFile||'',
   n:O.length,nSold:O.filter(o=>o.aQ>0).length,nOk,pay:sum('pay'),est:sum('eG'),sys:sum('sys'),
   eQ:sum('eQ'),aQ:sum('aQ')};
  // sell-out: tổng chi chặn ở trần allocation (đơn vị quà) hoặc budget (đ)
  res.payRaw=res.pay;
- if(type==='Sell-out'){const cap=unit==='đ'?budget.money:budget.pax;if(cap!=null&&!isNaN(cap)&&res.pay>cap){res.pay=cap;res.capped=cap;}}
+ if(type==='Sell-out'&&!sc.src){const cap=unit==='đ'?budget.money:budget.pax;if(cap!=null&&!isNaN(cap)&&res.pay>cap){res.pay=cap;res.capped=cap;}}
  if(type==='Display'){res.nVol=O.filter(o=>o.met).length;res.nTrack=O.filter(o=>o.onTrack).length;res.payTrack=O.filter(o=>o.onTrack).reduce((a,o)=>a+o.eG,0);res.phNeed=span.length;}
  res.pct=res.n?res.nOk/res.n:0;
  if(sc.t0&&sc.t1&&asOf){const a=Date.parse(sc.t0),b=Date.parse(sc.t1)+864e5,c=Date.parse(asOf)+864e5;res.tPct=Math.max(0,Math.min(1,(c-a)/(b-a)));res.daysLeft=Math.round((b-c)/864e5);}
@@ -167,7 +178,7 @@ function compute(sc,map,asOfDefault){
 function dateTokens(s){const r=[];String(s||'').replace(/(\d{1,2})\/(\d{1,2})(?:\/(\d{1,4}))?/g,(m,d,mo,y)=>{r.push({d:+d,m:+mo,y:y?(+y<100?2000+ +y:+y):null,raw:m});return m;});return r;}
 function issues(list){
  const I=[];const add=(cat,sc,msg,outlets)=>I.push({cat,code:sc.code,S:sc.S,type:sc.type,msg,outlets:outlets||[]});
- (list||[]).forEach(sc=>{const O=sc.outlets||[];
+ (list||[]).forEach(sc=>{const O=sc.outlets||[];if(sc.src)return;
   const ob=str(sc.objective);
   if(!ob||ob.length<=2)add('Objective trống',sc,'Objective chỉ ghi "'+ob+'" · không biết budget/allocation');
   if(!sc.t0||!sc.t1)add('Ngày trong tên sai',sc,'Timing trên hệ thống thiếu hoặc không đọc được: "'+(sc.timingText||'')+'"');
@@ -198,11 +209,19 @@ function issues(list){
  return I;}
 
 /* ---------- gộp bản upload mới (khoá = code = Group No) ---------- */
+/* 14/12: file "PromoRequest" (.xls) không có dòng ảnh trưng bày. Scheme có ảnh ở bản cũ mà bản mới không có ảnh nào
+   → giữ ảnh cũ theo outlet, ghi phFrom = ngày bản cũ để web báo đỏ "ảnh lấy từ file ngày …". */
+function carryPhotos(oldS,newS){const hasPh=s=>(s.outlets||[]).some(o=>(o.ph||[]).length);
+ if(!oldS||hasPh(newS)||!hasPh(oldS))return newS;const m=new Map(oldS.outlets.map(o=>[o.oid,o.ph||[]]));
+ const outs=newS.outlets.map(o=>Object.assign({},o,{ph:(m.get(o.oid)||[]).slice()}));if(!outs.some(o=>o.ph.length))return newS;
+ /* phFile: file chứa ảnh gốc, giữ link tải khi dọn file cũ */
+ return Object.assign({},newS,{photoForm:true,phFrom:oldS.phFrom||oldS.asOf||'?',phFile:oldS.phFile||oldS.file||'',outlets:outs});}
 function merge(old,parsed,files,asOf,map,by){
  const P=JSON.parse(JSON.stringify(old||{schemes:[],files:[],map:{}}));P.map=Object.assign({},P.map||{},map||{});
+ parsed=parsed.map(s=>carryPhotos((P.schemes||[]).find(x=>x.code===s.code),s));
  const codes=new Set(parsed.map(s=>s.code));
- P.schemes=(P.schemes||[]).filter(s=>!codes.has(s.code)).concat(parsed.map(s=>Object.assign({},s,{asOf})));
- const fn=new Set(files.map(f=>f.name));P.files=(P.files||[]).filter(f=>!fn.has(f.name)&&P.schemes.some(s=>s.file===f.name)).concat(files);
+ P.schemes=(P.schemes||[]).filter(s=>!codes.has(s.code)&&!EXCLUDE[s.code]).concat(parsed.map(s=>Object.assign({},s,{asOf})));
+ const fn=new Set(files.map(f=>f.name));P.files=(P.files||[]).filter(f=>!fn.has(f.name)&&P.schemes.some(s=>s.file===f.name||s.phFile===f.name)).concat(files);
  P.asOf=asOf;P.updated=new Date().toISOString();P.by=by||'';return P;}
 /* ngày chốt ở CUỐI tên file: "..._7.12.xlsx" → yyyy-12-07 (năm = năm truyền vào). Không chắc thì trả null để hỏi người dùng. */
 function asOfFromName(n,year){const b=String(n||'').replace(/\.(xlsx|xlsm|xls)$/i,'');
@@ -212,10 +231,9 @@ function asOfFromName(n,year){const b=String(n||'').replace(/\.(xlsx|xlsm|xls)$/
 /* ---------- 4A (anh Thịnh duyệt 07/12: TIP 4k/8k = A3) ---------- */
 const AS=['A1','A2','A3','A4'];
 const DEFAULT_A={'136235':'A3','136572':'A3','136568':'A3','137167':'A3','137169':'A3','137760':'A3','137761':'A3','136471':'A3','136473':'A3',
- '137465':'A4','137466':'A4','137481':'A4','137540':'A4','137216':'A4'};
+ '137465':'A4','137466':'A4','137481':'A4','137540':'A4','137216':'A4','137804':'A4'};
 /* code chưa có trong bảng: Sell-out → A4, còn lại → A3, đánh dấu guess để báo Issues */
-function aOf(sc,amap){const m=(amap&&amap[sc.code])||DEFAULT_A[sc.code];if(m&&AS.includes(m))return {a:m,guess:false};
- if(isMass(sc))return {a:'A3',guess:false};
+function aOf(sc,amap){if(sc.src&&sc.fixA)return {a:sc.fixA,guess:false};const m=(amap&&amap[sc.code])||DEFAULT_A[sc.code];if(m&&AS.includes(m))return {a:m,guess:false};
  return {a:sc.type==='Sell-out'?'A4':'A3',guess:true};}
 /* outlet còn thiếu gì để đạt: số két thiếu, các tháng thiếu ảnh (display), tỷ lệ tiến độ 0–1 */
 function gapOf(o,sc){const r={k:Math.max(0,(o.eQ||0)-(o.aQ||0)),ph:[],p:0};
@@ -253,8 +271,8 @@ function snapshot(list,asOf){const sch={};(list||[]).forEach(sc=>{const o={};(sc
  sch[sc.code]={S:sc.S,type:sc.type,unit:sc.unit,n:sc.n,ok:sc.nOk,pay:sc.pay,o};});return {asOf:asOf||'',sch};}
 function addSnapshot(hist,snap){const H=(hist||[]).filter(h=>h.asOf!==snap.asOf);H.push(snap);H.sort((a,b)=>a.asOf<b.asOf?-1:1);return H.slice(-26);}
 
-const API={isMass,TYPES,DEFAULT_TYPE,AS,DEFAULT_A,aOf,suggestName,nameOf,shortKind,gapOf,snapshot,addSnapshot,num,qty,parseSheet,parseWorkbook,guessType,typeOf,compute,issues,merge,months,budgetOf,asOfFromName,
- computeAll:(promo)=>((promo&&promo.schemes)||[]).map(s=>compute(s,promo.map,promo.asOf))};
+const API={isMass,EXCLUDE,carryPhotos,TYPES,DEFAULT_TYPE,AS,DEFAULT_A,aOf,suggestName,nameOf,shortKind,gapOf,snapshot,addSnapshot,num,qty,parseSheet,parseWorkbook,guessType,typeOf,compute,issues,merge,months,budgetOf,asOfFromName,
+ computeAll:(promo)=>((promo&&promo.schemes)||[]).filter(s=>!EXCLUDE[s.code]).map(s=>compute(s,promo.map,promo.asOf))};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;
 if(typeof window!=='undefined'){window.PromoCore=API;if(window.__wirStart){const f=window.__wirStart;window.__wirStart=null;f();}}
 })();

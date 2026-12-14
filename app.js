@@ -28,7 +28,10 @@ const OMAP=get('outlet_map')||{};
    Trường via = kênh chạy thay cho Promotion Online.
    08/12 (anh Thịnh): Mass Display (Buy & Display Small Outlet, 10/20 thùng HVN → 1/2 thùng BVN/tháng) là WR, A3, Display;
    wir-core.js nhận ra theo tên (isMass), không cần "Winning Rural" trong tên. Số lấy từ file export anh upload.
-   Anh chốt 08/12: chiller 1.6L có chạy ở S27; Banquet 137216 "S27-banquet inhome" tính là WR (A4); Signage = A2; Tặng bia chính quyền = A4. */
+   Anh chốt 08/12: chiller 1.6L có chạy ở S27; Banquet 137216 "S27-banquet inhome" tính là WR (A4); Signage = A2; Tặng bia chính quyền = A4.
+   14/12 (anh Thịnh): BỎ Mass Display (không theo dõi, wir-core EXCLUDE), bỏ Mini Banquet khỏi dòng đỏ, không đổi 4A scheme cũ.
+   Thêm 3 nhóm scheme ngoài Promotion Online (src trong data.promo.schemes, số tính sẵn): Home Delivery túi đá (A4, app Mini-banquet),
+   In-home Visibility / Display tại gia (A3, app Mini-banquet), P4G so với plan HTT (A3, S27). Nhãn riêng ở s.lab, trạng thái ở o.st. */
 /* Danh mục scheme Winning Rural A1–A4 (anh Thịnh 08/12: mọi scheme WR chưa có số đều phải nằm ở "scheme chưa có dữ liệu").
    Một dòng tự ẩn khi: file export đã có scheme khớp (codes hoặc re trên tên/cơ chế), hoặc data.wr_items đã có dòng khớp re.
    File này không mã hoá: chỉ ghi tên, 4A, loại, S, thời gian; số chia, budget, outlet để trong data.enc. */
@@ -38,7 +41,6 @@ const WR_CAT=[
  {key:'signage',a:'A2',type:'Khác',name:'Signage H2 Warchest outlet Rural',period:'H2/2026',re:/signage|bảng hiệu/i},
  {key:'expand',a:'A3',type:'Sell-in',name:'Expand Bivina Distribution (gain BIX/BIB + POSM chiller)',period:'07/10 – 31/10/2026',re:/expand|distribution/i},
  {key:'bd20',a:'A3',type:'Display',name:'Buy & Display 20 thùng BIX/BIB + 2 thùng BIX/tháng',period:'07/10 – 31/12/2026',re:/display\s*20\s*(két|thùng)\s*bivina|buy\s*&?\s*display\s*20|20\s*\+\s*2/i},
- {key:'mass',a:'A3',type:'Display',name:'Mass Display 10/20 thùng HVN + 1/2 thùng BVN/tháng',S:['S27','S15'],period:'02/11/2026 – 30/06/2027',mass:true,re:/mass\s*display|small\s*outlet/i},
  {key:'disp10',a:'A3',type:'Display',name:'Display 10 thùng HVN + 1 thùng TC25/tháng',period:'01/10 – 31/12/2026',re:/display\s*10\s*(két|thùng)?\s*(hvn|tc25)|10\s*hvn/i},
  {key:'disp20',a:'A3',type:'Display',name:'Display 20 thùng HVN + 2 thùng TC25/tháng',period:'01/10 – 31/12/2026',re:/display\s*20\s*(két|thùng)?\s*(hvn|tc25)|20\s*hvn/i},
  {key:'tip',a:'A3',type:'Sell-in',name:'Target Inc 4K / 8K',codes:['137167','137169'],period:'11/2026',re:/tip\s*[48]k|target\s*inc|chỉ tiêu doanh số/i},
@@ -46,7 +48,6 @@ const WR_CAT=[
  {key:'taskforce',a:'A3',type:'Khác',name:'Taskforce Off: chuyển outlet GB sang Bivina',period:'đến 31/12/2026',re:/task\s*force/i},
  {key:'household',a:'A3',type:'Khác',name:'Đưa bia vào hộ gia đình',period:'09 – 12/2026',re:/hộ gia đình|household/i},
  {key:'banquet',a:'A4',type:'Display',name:'Banquet: tiệc đặc biệt',codes:['137216'],re:/^(?!.*mini).*(banquet|inhome)/i},
- {key:'minibq',a:'A4',type:'Sell-out',name:'Mini Banquet Bivina',period:'từ 12/2026',re:/mini\s*(banquet|tiệc)/i},
  {key:'ly',a:'A4',type:'Sell-out',name:'TOFT 1 thùng BIX + 1 ly',codes:['137540'],period:'17/11 – 30/11/2026',re:/\bly\b/i},
  {key:'chiller',a:'A4',type:'Sell-out',name:'TOFT 1 thùng BIX + 1 chiller 1.6L',period:'01/12 – 31/12/2026',re:/chiller\s*1[.,]6|1[.,]6\s*l\b/i},
  {key:'truongnhom',a:'A4',type:'Khác',name:'Tài trợ bia trưởng nhóm cộng đồng',period:'11 – 12/2026',re:/trưởng nhóm|leader/i},
@@ -98,10 +99,11 @@ const ST={
  slow:{n:'Chậm',i:'<path d="M7 1.2 13 12.4H1z" fill="#F2A600"/><path d="M7 5.2v3.4" stroke="#14201A" stroke-width="1.5" stroke-linecap="round"/><circle cx="7" cy="10.4" r=".85" fill="#14201A"/>'},
  risk:{n:'Nguy cơ',i:'<circle cx="7" cy="7" r="6" fill="#E40613"/><path d="M7 3.8v3.8" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="9.9" r=".9" fill="#fff"/>'},
  done:{n:'Đã kết thúc',i:'<rect x="1.2" y="1.2" width="11.6" height="11.6" rx="3" fill="#AEB8B2"/><path d="M4.3 7.2l1.8 1.8 3.6-3.8" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'},
- grey:{n:'Chưa bắt đầu',i:'<circle cx="7" cy="7" r="5.2" fill="none" stroke="#AEB8B2" stroke-width="1.8"/>'}};
+ grey:{n:'Chưa bắt đầu',i:'<circle cx="7" cy="7" r="5.2" fill="none" stroke="#AEB8B2" stroke-width="1.8"/>'},
+ run:{n:'Đang chạy, chưa có ngày kết thúc',i:'<circle cx="7" cy="7" r="6" fill="#0A84CF"/><path d="M5.6 4.4v5.2L9.8 7z" fill="#fff"/>'}};
 const ico=k=>`<svg width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="${ST[k].n}" style="flex:none">${ST[k].i}</svg>`;
 /* % tiến độ: display dùng "đúng tiến độ" (đủ két + đủ ảnh các tháng đã qua), còn lại dùng % Pass */
-function status(s,g){if(s.ended)return 'done';const T=s.tPct||0;if(!T)return 'grey';
+function status(s,g){if(s.ended)return 'done';if(s.src&&!s.t1)return s.t0&&s.asOf&&s.t0>s.asOf?'grey':'run';const T=s.tPct||0;if(!T)return 'grey';
  const P=g.n?(s.type==='Display'?g.track:g.ok)/g.n:0;if(P>=1)return 'ok';
  if(s.daysLeft!=null&&s.daysLeft<=7&&P<.8)return 'risk';const R=P/T;return R>=.9?'ok':R>=.6?'slow':'risk';}
 
@@ -118,9 +120,13 @@ function aggOf(s,rows){const R=rows.filter(r=>r.s===s);const g={n:R.length,nE:0,
  if(!personOn()&&s.capped!=null)g.pay=s.pay;g.st=status(s,g);return g;}
 function schemesF(rows){const set=new Set(rows.map(r=>r.s));return L.filter(s=>inS(s)&&inA(s)&&(set.has(s)||(!personOn()&&s.n===0)))
  .sort((a,b)=>AS.indexOf(a.A)-AS.indexOf(b.A)||TYPES.indexOf(a.type)-TYPES.indexOf(b.type)||(a.S<b.S?-1:a.S>b.S?1:0)||(a.t0<b.t0?-1:1));}
-const hasData=it=>!!(it.codes&&it.codes.some(c=>SCH.has(c)))||(it.re?L.some(s=>it.re.test((s.name||'')+' '+(s.kind||''))):false);
 /* S của hạng mục: chuỗi hoặc mảng (ví dụ display tại gia áp cả S15 và S27) */
 const itemS=x=>[].concat(x.S||'S27');
+/* 14/12: xét theo từng S và scheme phải có outlet (S27 có số không làm mất dòng đỏ của S15) */
+const itemHas=(it,S)=>L.some(s=>s.S===S&&s.n>0&&((it.codes&&it.codes.includes(s.code))||(it.re?it.re.test((s.name||'')+' '+(s.kind||'')):false)));
+/* S còn thiếu số của hạng mục (theo bộ lọc S đang chọn) */
+const ndS=it=>(F.S==='all'?itemS(it):itemS(it).filter(S=>S===F.S)).filter(S=>!itemHas(it,S));
+const hasData=it=>{const Ss=F.S==='all'?itemS(it):[F.S];return Ss.every(S=>itemHas(it,S));};
 const ndList=()=>ITEMS.filter(x=>!hasData(x)&&(F.S==='all'||itemS(x).includes(F.S))&&(F.A==='all'||x.a===F.A)).sort((p,q)=>AS.indexOf(p.a)-AS.indexOf(q.a)||TYPES.indexOf(p.type)-TYPES.indexOf(q.type));
 
 /* ---------- tooltip + click registry ---------- */
@@ -171,20 +177,20 @@ function filters(){
  $('fA').innerHTML=['all',...AS].map(k=>`<button type="button" class="chip ${F.A===k?'on':''}" data-h="${act(()=>{F.A=k;P={mode:'scheme'};render();})}">${k==='all'?'Tất cả':k}</button>`).join('');}
 
 /* ---------- danh sách outlet (khung phải) ---------- */
-function rowStatus(r){const s=r.s,o=r.o;if(s.type==='Display')return o.okAll?'Pass':!o.met?(o.aQ>0?'Chưa đủ két':'Chưa bán'):o.phPast?'Đúng tiến độ':'Thiếu ảnh';
+function rowStatus(r){const s=r.s,o=r.o;if(s.src)return o.st||'–';if(s.type==='Display')return o.okAll?'Pass':!o.met?(o.aQ>0?'Chưa đủ két':'Chưa bán'):o.phPast?'Đúng tiến độ':'Thiếu ảnh';
  if(s.type==='Sell-out')return r.met?'Pass':r.pay>0?'Pass một phần':o.aQ>0?'Bán chưa đủ 1 suất':'Chưa bán';
  return r.met?'Pass':o.aQ>0?'Chưa đủ':'Chưa bán';}
-function missTxt(r){const s=r.s,o=r.o;const k=Math.max(0,(o.eQ||0)-(o.aQ||0));const out=[];if(k>0)out.push('thiếu '+vn(k)+' két');
+function missTxt(r){const s=r.s,o=r.o;if(s.src)return o.miss||'–';const k=Math.max(0,(o.eQ||0)-(o.aQ||0));const out=[];if(k>0)out.push('thiếu '+vn(k)+' két');
  if(s.type==='Display'){const ph=(s.span||[]).filter(m=>!(o.phM||[]).includes(m));if(ph.length)out.push('ảnh '+ph.map(m=>'T'+(+m.slice(5,7))).join(', '));}
  if(s.type==='Sell-out'&&!r.met&&!k)out.push('thiếu '+vn((o.eG||0)-(o.aG||0))+' '+s.unit);
  return out.length?out.join(' · '):'–';}
 const OCOLS=[
  {k:'oid',l:'Mã outlet'},{k:'name',l:'Outlet',x:r=>r.o.name},{k:'S',l:'S'},{k:'ss',l:'SS/SE',x:r=>r.ss||'Chưa gắn'},{k:'sr',l:'SR/DSM',x:r=>r.sr||'Chưa gắn'},
  {k:'dist',l:'NPP',x:r=>r.o.dist},{k:'code',l:'Code',x:r=>r.s.code},{k:'sch',l:'Scheme',x:r=>r.s.name},{k:'type',l:'Loại',x:r=>r.s.type},{k:'A',l:'4A',x:r=>r.s.A},
- {k:'eS',l:'Estimate két (chuỗi)',x:r=>r.o.eS},{k:'eQ',l:'Estimate két',x:r=>r.o.eQ},{k:'aS',l:'Actual két (chuỗi)',x:r=>r.o.aS},{k:'aQ',l:'Actual két',x:r=>r.o.aQ},
+ {k:'eS',l:'Estimate két (chuỗi)',x:r=>r.o.eS},{k:'eQ',l:'Estimate két',x:r=>r.s.src==='p4g'?'':r.o.eQ},{k:'aS',l:'Actual két (chuỗi)',x:r=>r.o.aS},{k:'aQ',l:'Actual két',x:r=>r.s.src==='p4g'?'':r.o.aQ},
  {k:'act',l:'Active',x:r=>r.sold?'Có':'Không'},
  {k:'eG',l:'Estimate',x:r=>r.o.eG},{k:'sys',l:'Actual',x:r=>r.o.sys},{k:'pass',l:'Pass',x:r=>r.met?'Có':'Không'},{k:'pay',l:'Giá trị Pass',x:r=>r.pay},{k:'unit',l:'Đơn vị',x:r=>r.s.unit},
- {k:'ph',l:'Tháng có ảnh X',x:r=>(r.o.phM||[]).join(', ')},{k:'miss',l:'Còn thiếu',x:r=>missTxt(r)},{k:'st',l:'Trạng thái',x:r=>rowStatus(r)}];
+ {k:'ph',l:'Tháng có ảnh X',x:r=>r.s.src?'':(r.o.phM||[]).join(', ')},{k:'miss',l:'Còn thiếu',x:r=>missTxt(r)},{k:'st',l:'Trạng thái',x:r=>rowStatus(r)},{k:'note',l:'Ghi chú',x:r=>r.o.note||''}];
 /* bảng có lọc từng cột + sắp xếp + tải Excel */
 function table(host,cols,rows,opt){opt=opt||{};const flt={};let sk=null,sd=1;
  const w=document.createElement('div');w.style.cssText='display:flex;flex-direction:column;gap:6px;min-height:0;flex:1';
@@ -215,7 +221,7 @@ function openList(title,rows,crumb){P={mode:'list',title,rows,crumb,back:P.mode=
 const listCols=multi=>[
  {k:'o',l:'Outlet',v:r=>r.o.name+' '+r.oid,f:r=>r.o.name,sub:r=>r.oid+' · '+(r.ss||'Chưa gắn SS')+(r.sr?' · '+r.sr:'')},
  ...(multi?[{k:'sch',l:'Scheme',sel:1,v:r=>r.s.name+' · '+r.s.S}]:[]),
- {k:'k',l:'Két',num:1,v:r=>r.o.aQ,h:r=>`${vn(r.o.aQ)}<span class="mute">/${vn(r.o.eQ)}</span>`},
+ {k:'k',l:'Két',num:1,v:r=>r.o.aQ,h:r=>r.s.src==='p4g'?'<span class="mute">–</span>':`${vn(r.o.aQ)}<span class="mute">/${vn(r.o.eQ)}</span>`},
  {k:'pay',l:'Pass',num:1,v:r=>r.pay,h:r=>r.pay?esc(qty(r.pay,r.s.unit)):'<span class="mute">0</span>'},
  {k:'st',l:'Trạng thái',sel:1,v:r=>rowStatus(r),sub:r=>missTxt(r)}];
 
@@ -227,12 +233,16 @@ function mainUnit(list,G){const c=new Map();list.forEach(s=>c.set(s.unit,(c.get(
 /* số lớn: phần số to, đơn vị nhỏ */
 const qtyP=(v,u)=>u==='đ'?(Math.abs(v)>=1e9?[d2(v/1e9),'tỷ đ']:Math.abs(v)>=1e6?[d1(v/1e6),'tr đ']:[vn(v),'đ']):[vn(v),u||''];
 function r1(rows,list){
+ /* 14/12: P4G là so plan (outlet chưa ký HĐ), không phải outlet tham gia → không cộng vào thẻ tổng; xem ở cây scheme */
+ rows=rows.filter(r=>r.s.src!=='p4g');list=list.filter(s=>s.src!=='p4g');
  const n=rows.length,uo=new Set(rows.map(r=>r.oid)).size;
  const R_act=rows.filter(r=>r.sold),R_est=rows.filter(r=>r.est>0),R_av=rows.filter(r=>(r.o.sys||0)>0),R_ok=rows.filter(r=>r.met);
  const G=new Map(list.map(s=>[s,aggOf(s,rows)]));const big=mainUnit(list,G);
  const mE=sumUnits(list,G,'est'),mA=sumUnits(list,G,'sys'),mP=sumUnits(list,G,'pay');
- let pv=null;if(PREV){const PR=PROWS.filter(r=>(F.S==='all'||r.S===F.S)&&inP(r)&&inA(r));pv={n:PR.length,sold:PR.filter(r=>r.aQ>0).length,ok:PR.filter(r=>r.met).length};}
- const dl=(cur,k)=>{if(!pv)return '';const d=cur-pv[k];return `<span class="kdl ${d>=0?'up':'dn'}" title="so với ${dmy(PREV.asOf)}">${d>=0?'▲':'▼'} ${vn(Math.abs(d))}</span>`;};
+ let pv=null,cv=null;if(PREV){const now=new Set(list.map(s=>s.code));const PR=PROWS.filter(r=>now.has(r.code)&&(F.S==='all'||r.S===F.S)&&inP(r)&&inA(r));pv={n:PR.length,sold:PR.filter(r=>r.aQ>0).length,ok:PR.filter(r=>r.met).length};
+  /* so tuần trước chỉ trên scheme có trong bản chụp trước, scheme mới thêm không làm phồng mức tăng */
+  const CR=rows.filter(r=>PREV.sch[r.s.code]);cv={n:CR.length,sold:CR.filter(r=>r.sold).length,ok:CR.filter(r=>r.met).length};}
+ const dl=(cur,k)=>{if(!pv)return '';const d=cv[k]-pv[k];return `<span class="kdl ${d>=0?'up':'dn'}" title="so với ${dmy(PREV.asOf)}">${d>=0?'▲':'▼'} ${vn(Math.abs(d))}</span>`;};
  const open=(t,R)=>act(()=>openList(t,R));
  const pE=mE.get(big)||0,pP=mP.get(big)||0,pA=mA.get(big)||0;
  /* Tracking outlet: chỉ đếm outlet */
@@ -258,13 +268,13 @@ function r1(rows,list){
 /* ---------- cây scheme ---------- */
 const FUNC=['#EEF0F2','#C7CDD3','#0B8137'];
 const FW=220;
-function funnel(s,g){const w=FW;const sc=v=>g.n?v/g.n*w:0;
- const t=tip(`<b>${esc(s.name)}</b><div>Outlet tham gia ${vn(g.n)}</div><div>Active ${vn(g.sold)} · ${pct(g.n?g.sold/g.n:0)}</div><div>Estimate ${vn(g.nE)} · ${esc(qty(g.est,s.unit))}</div><div>Actual ${vn(g.nA)} · ${esc(qty(g.sys,s.unit))}</div><div>Pass ${vn(g.ok)} · ${pct(g.n?g.ok/g.n:0)} · ${esc(qty(g.pay,s.unit))}</div>${s.type==='Display'?`<div class="mute">Đúng tiến độ ảnh ${vn(g.track)}</div>`:''}`);
+function funnel(s,g){const w=FW;const sc=v=>g.n?v/g.n*w:0;const LB=Object.assign({n:'Outlet tham gia',sold:'Active',est:'Estimate',act:'Actual',pass:'Pass'},s.lab||{});
+ const t=tip(`<b>${esc(s.name)}</b><div>${esc(LB.n)} ${vn(g.n)}</div><div>${esc(LB.sold)} ${vn(g.sold)} · ${pct(g.n?g.sold/g.n:0)}</div><div>${esc(LB.est)} ${vn(g.nE)} · ${esc(qty(g.est,s.unit))}</div><div>${esc(LB.act)} ${vn(g.nA)} · ${esc(qty(g.sys,s.unit))}</div><div>${esc(LB.pass)} ${vn(g.ok)} · ${pct(g.n?g.ok/g.n:0)} · ${esc(qty(g.pay,s.unit))}</div>${s.type==='Display'&&!s.src?`<div class="mute">Đúng tiến độ ảnh ${vn(g.track)}</div>`:''}`);
  return `<svg width="${w}" height="20" data-tt="${t}"><rect x="0" y="4" width="${w}" height="12" rx="3" fill="${FUNC[0]}"/>${g.sold?`<rect x="0" y="4" width="${sc(g.sold)}" height="12" rx="3" fill="${FUNC[1]}"/>`:''}${g.ok?`<rect x="0" y="4" width="${sc(g.ok)}" height="12" rx="3" fill="${FUNC[2]}"/>`:''}
   ${[g.sold,g.ok].filter(v=>v>0&&v<g.n).map(v=>`<rect x="${sc(v)}" y="4" width="2" height="12" fill="#fff"/>`).join('')}</svg>`;}
 const AX0=L.reduce((a,s)=>s.t0&&(!a||s.t0<a)?s.t0:a,null),AX1=L.reduce((a,s)=>s.t1&&(!a||s.t1>a)?s.t1:a,null);
-const GC={ok:'#0B8137',slow:'#F2A600',risk:'#E40613',done:'#D5DCD8',grey:'#AEB8B2'};
-function gantt(s,g){const w=FW;if(!AX0||!AX1||!s.t0||!s.t1)return '<span class="red">Chưa đọc được timing</span>';const a=Date.parse(AX0),b=Date.parse(AX1)+864e5;const x=d=>(Date.parse(d)-a)/(b-a)*w;const day=w/((b-a)/864e5);
+const GC={ok:'#0B8137',slow:'#F2A600',risk:'#E40613',done:'#D5DCD8',grey:'#AEB8B2',run:'#0A84CF'};
+function gantt(s,g){const w=FW;if(s.src&&s.t0&&!s.t1)return `<span class="mute">từ ${ddmm(s.t0)} · chưa có ngày kết thúc</span>`;if(!AX0||!AX1||!s.t0||!s.t1)return '<span class="red">Chưa đọc được timing</span>';const a=Date.parse(AX0),b=Date.parse(AX1)+864e5;const x=d=>(Date.parse(d)-a)/(b-a)*w;const day=w/((b-a)/864e5);
  const t=tip(`<b>${esc(s.name)}</b><div>${ddmm(s.t0)} → ${ddmm(s.t1)} · ${s.ended?'đã kết thúc':'còn '+s.daysLeft+' ngày'}</div><div>${ST[g.st].n}</div>`);
  return `<svg width="${w}" height="20" data-tt="${t}"><rect x="0" y="9" width="${w}" height="2" fill="#EDF1EE"/><rect x="${x(s.t0)}" y="4" width="${Math.max(2,x(s.t1)+day-x(s.t0))}" height="12" rx="3" fill="${GC[g.st]}"/>
   ${ASOF?`<rect x="${x(ASOF)+day-0.75}" y="0" width="1.5" height="20" fill="#0A84CF"/>`:''}</svg>`;}
@@ -290,7 +300,7 @@ function tree(rows,list){const nd=ndList();
 
 /* ---------- khung phải ---------- */
 const ndCard=x=>`<div class="ndc"><div class="nm red">${esc(x.name)}</div>
-  <dl class="kv" style="margin-top:6px"><dt>4A · Loại</dt><dd>${x.a} ${A_NAME[x.a]||''} · ${x.type}</dd>${x.S?`<dt>S</dt><dd>${esc(itemS(x).join(', '))}</dd>`:''}${x.mechanic?`<dt>Cơ chế</dt><dd>${esc(x.mechanic)}</dd>`:''}${x.period?`<dt>Thời gian</dt><dd>${esc(x.period)}</dd>`:''}
+  <dl class="kv" style="margin-top:6px"><dt>4A · Loại</dt><dd>${x.a} ${A_NAME[x.a]||''} · ${x.type}</dd>${x.S?`<dt>S</dt><dd>${esc((ndS(x).length?ndS(x):itemS(x)).join(', '))}</dd>`:''}${x.mechanic?`<dt>Cơ chế</dt><dd>${esc(x.mechanic)}</dd>`:''}${x.period?`<dt>Thời gian</dt><dd>${esc(x.period)}</dd>`:''}
   ${x.allocation?`<dt>Allocation</dt><dd>${esc(x.allocation)}</dd>`:''}${x.charge?`<dt>Charge</dt><dd>${esc(x.charge)}</dd>`:''}<dt>Code</dt><dd>${x.codes&&x.codes.length?'#'+x.codes.join(', #'):x.via?'<span class="red">Không có trên Promotion Online</span> · '+esc(x.via):'<span class="red">Chưa tạo trên Promotion Online</span>'}</dd>
   ${x.note?`<dt>Ghi chú</dt><dd>${esc(x.note)}</dd>`:''}${x.src?`<dt>Nguồn</dt><dd>${esc(x.src)}</dd>`:''}</dl>
   ${x.alloc_ss&&x.alloc_ss.length?`<div class="sec-t" style="margin-top:10px"><span>PHÂN BỔ THEO SS</span><span class="mute" style="font-weight:500">${vn(x.alloc_ss.reduce((a,r)=>a+r.n,0))} ${esc(x.alloc_unit||'')}</span></div>
@@ -298,7 +308,7 @@ const ndCard=x=>`<div class="ndc"><div class="nm red">${esc(x.name)}</div>
 function ndPanel(el){const Ls=ndList();const card=ndCard;
  el.innerHTML=`<div><div class="crumb">Winning in Rural › scheme chưa có dữ liệu</div><div class="ptitle red" style="margin-top:4px">${Ls.length} scheme chưa có dữ liệu</div></div>
   <div style="overflow:auto;min-height:0">${AS.filter(a=>Ls.some(x=>x.a===a)).map(a=>{const G=Ls.filter(x=>x.a===a);return `<div class="sec-t ndg"><span>${a}${A_NAME[a]?' · '+A_NAME[a]:''}</span><span class="mute" style="font-weight:500">${G.length} scheme</span></div>${G.map(card).join('')}`;}).join('')}</div>
-  <div class="pfoot"><button type="button" class="btn sec" data-h="${act(()=>{P={mode:'scheme'};drawPanel();})}">‹ Quay lại</button><button type="button" class="btn pri" data-h="${act(()=>exportX('scheme-chua-co-du-lieu',[{l:'4A',k:'a'},{l:'Scheme',k:'name'},{l:'Loại',k:'type'},{l:'S',x:r=>itemS(r).join(', ')},{l:'Thời gian',k:'period'},{l:'Cơ chế',k:'mechanic'},{l:'Allocation',k:'allocation'},{l:'Charge',k:'charge'},{l:'Code',x:r=>r.codes.join(', ')},{l:'Chạy qua',k:'via'},{l:'Ghi chú',k:'note'},{l:'Phân bổ SS',x:r=>(r.alloc_ss||[]).map(z=>z.ss+': '+z.n).join('; ')},{l:'Nguồn',k:'src'}],Ls))}">Tải danh sách</button></div>`;}
+  <div class="pfoot"><button type="button" class="btn sec" data-h="${act(()=>{P={mode:'scheme'};drawPanel();})}">‹ Quay lại</button><button type="button" class="btn pri" data-h="${act(()=>exportX('scheme-chua-co-du-lieu',[{l:'4A',k:'a'},{l:'Scheme',k:'name'},{l:'Loại',k:'type'},{l:'S',x:r=>(ndS(r).length?ndS(r):itemS(r)).join(', ')},{l:'Thời gian',k:'period'},{l:'Cơ chế',k:'mechanic'},{l:'Allocation',k:'allocation'},{l:'Charge',k:'charge'},{l:'Code',x:r=>(r.codes||[]).join(', ')},{l:'Chạy qua',k:'via'},{l:'Ghi chú',k:'note'},{l:'Phân bổ SS',x:r=>(r.alloc_ss||[]).map(z=>z.ss+': '+z.n).join('; ')},{l:'Nguồn',k:'src'}],Ls))}">Tải danh sách</button></div>`;}
 function drawPanel(){const el=$('panel');
  if(P.mode==='list'){el.innerHTML=`<div><div class="crumb">${esc(P.crumb||'Danh sách outlet')}</div><div class="ptitle" style="margin-top:4px">${esc(P.title)}</div></div>`;
   const multi=new Set(P.rows.map(r=>r.s)).size>1;table(el,listCols(multi),P.rows,{name:P.title,xcols:OCOLS});
@@ -312,6 +322,7 @@ function drawPanel(){const el=$('panel');
   if(b)return `${esc(qty(personOn()?g.pay:s.pay,b.unit))} / ${esc(qty(b.cap,b.unit))} (${pct((personOn()?g.pay:s.pay)/b.cap)})`;
   if(s.budget&&s.budget.outlet)return `<span class="gry">không có budget</span> · allocation ${vn(s.budget.outlet)} outlet (đang ${vn(s.n)})`;return '<span class="gry">không có budget</span>';})();
  const fileTxt=(PROMO.files||[]).find(f=>f.name===s.file);
+ const LB=Object.assign({n:'Outlet tham gia',sold:'Active',est:'Estimate',act:'Actual',pass:'Pass'},s.lab||{});
  const box=(lab,cnt,pc,R)=>`<div class="pbx" data-h="${act(()=>openList(s.name+' · '+lab,R))}"><span class="pl">${lab}</span><b class="tnum">${vn(cnt)}${pc!=null?` <small>${pct(pc)}</small>`:''}</b></div>`;
  const vbox=(lab,val,R,sub)=>{const [a,u]=qtyP(val,s.unit);return `<div class="pbx" data-h="${act(()=>openList(s.name+' · '+lab,R))}"><span class="pl">${lab}</span><b class="tnum" title="${esc(qty(val,s.unit))}">${a} <small>${esc(u)}</small></b>${sub.map(t=>`<i>${t}</i>`).join('')}</div>`;};
  el.innerHTML=`<div><div class="crumb">${s.S} › ${s.A} ${A_NAME[s.A]} › ${s.type}${s.aGuess?' <span class="red">(4A tạm xếp)</span>':''}</div>
@@ -319,14 +330,15 @@ function drawPanel(){const el=$('panel');
    <div class="pchips"><span class="st ${k}">${ico(k)}${ST[k].n}</span><span class="pc">#${esc(s.code)}</span><span class="pc">${ddmm(s.t0)} → ${ddmm(s.t1)}</span>${!s.ended&&s.daysLeft!=null?`<span class="pc">còn ${s.daysLeft} ngày</span>`:''}${personOn()?`<span class="pc">${esc(F.sr||(F.ss==='__none'?'Chưa gắn':F.ss))}</span>`:''}</div></div>
   <details class="more"><summary>Promotion detail</summary><dl class="kv"><dt>Promotion kind</dt><dd>${esc(s.kind)}</dd><dt>Objective</dt><dd>${s.objective&&s.objective.length>2?esc(s.objective):'<span class="red">Trống (file ghi "'+esc(s.objective)+'")</span>'}</dd><dt>Budget</dt><dd>${capTxt}</dd><dt>Số liệu</dt><dd>${dmy(s.asOf)} · ${fileTxt?`<a class="link" data-h="${act(()=>dlSrc(fileTxt))}">${esc(s.file)}</a>`:esc(s.file)}</dd></dl></details>
   <div class="pst"><div class="pg"><div class="pgh">Tracking outlet</div><div class="pgb">
-   ${box('Outlet tham gia',g.n,null,g.rows)}
-   ${box('Active',g.sold,g.n?g.sold/g.n:0,g.rows.filter(r=>r.sold))}</div></div>
+   ${box(LB.n,g.n,null,g.rows)}
+   ${box(LB.sold,g.sold,g.n?g.sold/g.n:0,g.rows.filter(r=>r.sold))}</div></div>
    <div class="pg"><div class="pgh">Tiến độ thực thi</div><div class="pgb">
-   ${vbox('Estimate',g.est,g.rows.filter(r=>r.est>0),[vn(g.nE)+' outlet'])}
-   ${vbox('Actual',g.sys,g.rows.filter(r=>(r.o.sys||0)>0),[vn(g.nA)+' outlet'].concat(g.est?[pct(g.sys/g.est)+' est.']:[]))}
-   ${vbox('Pass',g.pay,g.rows.filter(r=>r.met),[vn(g.ok)+' outlet'].concat(g.est?[pct(g.pay/g.est)+' est.']:[]))}</div></div></div>
+   ${vbox(LB.est,g.est,g.rows.filter(r=>r.est>0),[vn(g.nE)+' outlet'])}
+   ${vbox(LB.act,g.sys,g.rows.filter(r=>(r.o.sys||0)>0),[vn(g.nA)+' outlet'].concat(g.est?[pct(g.sys/g.est)+' est.']:[]))}
+   ${vbox(LB.pass,g.pay,g.rows.filter(r=>r.met),[vn(g.ok)+' outlet'].concat(g.est?[pct(g.pay/g.est)+' est.']:[]))}</div></div></div>
+  ${s.note?`<div class="cap" style="color:var(--red-text);font-weight:600;margin-top:6px">${esc(s.note)}</div>`:''}${s.phFrom?`<div class="cap" style="color:var(--red-text);font-weight:600;margin-top:6px">Ảnh trưng bày lấy từ file ngày ${esc(dmy(s.phFrom))}: file số liệu ngày ${esc(dmy(s.asOf))} không có dòng ảnh.</div>`:''}
   ${s.capped!=null&&!personOn()?'<div class="cap red">Pass đã chặn ở trần '+esc(qty(s.capped,s.unit))+'</div>':''}
-  ${s.type==='Display'?`<div class="legend" style="gap:14px;flex-wrap:wrap"><span>Đủ két <b class="link" style="color:var(--ink)" data-h="${act(()=>openList(s.name+' · đủ két',g.rows.filter(r=>r.o.met)))}">${vn(g.rows.filter(r=>r.o.met).length)}</b>/${vn(g.n)}</span><span>Đúng tiến độ ảnh <b class="link" style="color:var(--ink)" data-h="${act(()=>openList(s.name+' · đúng tiến độ',g.rows.filter(r=>r.track)))}">${vn(g.track)}</b>/${vn(g.n)}</span></div>`:''}
+  ${s.type==='Display'&&!s.src?`<div class="legend" style="gap:14px;flex-wrap:wrap"><span>Đủ két <b class="link" style="color:var(--ink)" data-h="${act(()=>openList(s.name+' · đủ két',g.rows.filter(r=>r.o.met)))}">${vn(g.rows.filter(r=>r.o.met).length)}</b>/${vn(g.n)}</span><span>Đúng tiến độ ảnh <b class="link" style="color:var(--ink)" data-h="${act(()=>openList(s.name+' · đúng tiến độ',g.rows.filter(r=>r.track)))}">${vn(g.track)}</b>/${vn(g.n)}</span></div>`:''}
   <div class="bdv"><div class="sec-t"><span>THEO ${PV.by==='ss'?'SS':PV.by==='sr'?'SR':'OUTLET'}${PV.ss&&PV.by!=='ss'?' · '+esc(PV.ss):''}</span>
    <span class="seg sm">${[['ss','SS'],['sr','SR'],['ol','Outlet']].map(([k,l])=>`<button type="button" class="${PV.by===k?'on':''}" data-h="${act(()=>{PV.by=k;if(k==='ss')PV.ss=null;drawPanel();})}">${l}</button>`).join('')}</span></div>
    ${PV.ss&&PV.by!=='ss'?`<div class="bdf"><span>Đang lọc SS <b>${esc(PV.ss)}</b></span><a class="link" data-h="${act(()=>{PV.ss=null;drawPanel();})}">bỏ lọc ×</a></div>`:''}
@@ -360,14 +372,14 @@ function budgetOfScheme(s){const g=BUDG.find(b=>b.codes.includes(s.code));if(g)r
 const LV=[{n:'Cao',k:'risk'},{n:'Trung',k:'slow'},{n:'Thấp',k:'grey'}];
 function issueModel(){const rows=rowsF();const list=schemesF(rows);const codes=new Set(list.map(s=>s.code));
  const sc=list.map(s=>({s,g:aggOf(s,rows)}));
- const exp=sc.filter(x=>x.g.n&&x.g.st==='risk');
+ const exp=sc.filter(x=>x.g.n&&x.g.st==='risk'&&x.s.src!=='p4g');
  const picR=rows.filter(r=>r.type==='Display'&&((r.o.met&&!r.o.phPast)||(r.o.phN>r.o.phX)||(r.o.phOut>0)));
  const picA=picR.filter(r=>r.o.met&&!r.o.phPast).length,picB=picR.filter(r=>r.o.phN>r.o.phX||r.o.phOut>0).length;
  const overI=[];list.forEach(s=>{const g=aggOf(s,rows);const b=s.budget||{};
   if(s.capped!=null)overI.push({S:s.S,code:s.code,sch:s.name,msg:'Pass '+qty(s.payRaw,s.unit)+' > trần '+qty(s.capped,s.unit)});
   const capO=b.outlet||(b.pax&&/1\s*pax\s*\/\s*outlet/i.test(s.objective)?b.pax:null);
   if(capO&&s.n>capO)overI.push({S:s.S,code:s.code,sch:s.name,msg:'Outlet tham gia '+vn(s.n)+' > allocation '+vn(capO)});
-  const ov=g.rows.filter(r=>r.type==='Sell-out'&&r.o.sys>r.o.eG);if(ov.length)overI.push({S:s.S,code:s.code,sch:s.name,msg:ov.length+' outlet có Actual > Estimate',rows:ov});});
+  const ov=g.rows.filter(r=>r.type==='Sell-out'&&!r.s.src&&r.o.sys>r.o.eG);if(ov.length)overI.push({S:s.S,code:s.code,sch:s.name,msg:ov.length+' outlet có Actual > Estimate',rows:ov});});
  const dupR=OV.filter(r=>(F.S==='all'||F.S==='S27')&&inP(r));const dupO=new Set(dupR.map(r=>r.oid)).size;
  const nod=ndList();
  const unaR=rows.filter(r=>!r.ss);const unaO=new Set(unaR.map(r=>r.oid)).size;
@@ -376,7 +388,7 @@ function issueModel(){const rows=rowsF();const list=schemesF(rows);const codes=n
  const errI=ISSC.filter(i=>codes.has(i.code)&&ERRC.includes(i.cat)).map(i=>({S:i.S,code:i.code,sch:(SCH.get(i.code)||{}).name,cat:i.cat,msg:i.msg}));
  list.filter(s=>s.aGuess).forEach(s=>errI.push({S:s.S,code:s.code,sch:s.name,cat:'Chưa xếp 4A',msg:'Scheme mới, đang tạm xếp '+s.A+' theo loại · chọn 4A khi upload'}));
  const errCnt={};errI.forEach(i=>{errCnt[i.cat]=(errCnt[i.cat]||0)+1;});
- const zeroR=rows.filter(r=>!r.sold&&!r.s.ended&&(r.s.tPct||0)>0.5);
+ const zeroR=rows.filter(r=>!r.sold&&!r.s.ended&&r.s.src!=='p4g'&&(r.s.tPct||0)>0.5);
  let dropR=null;if(PREV){const pm=new Map(PROWS.filter(r=>r.met).map(r=>[r.code+'|'+r.oid,1]));dropR=rows.filter(r=>!r.met&&pm.has(r.s.code+'|'+r.oid));}
  const potR=GAP.filter(r=>(F.S==='all'||F.S==='S27')&&inP(r));
  const Q=[
