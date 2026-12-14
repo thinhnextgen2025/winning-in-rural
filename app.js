@@ -268,10 +268,17 @@ function r1(rows,list){
 /* ---------- cây scheme ---------- */
 const FUNC=['#EEF0F2','#C7CDD3','#0B8137'];
 const FW=220;
+/* 14/12 anh Thịnh: so với timegone (TG). TG > Active → đỏ · Active ≥ TG > Pass → cam · Pass ≥ TG → xanh.
+   Display: "Pass" tính theo đúng tiến độ ảnh (Pass thật chỉ có khi đủ cả kỳ). Scheme chưa có ngày kết thúc: không có TG, giữ xanh. */
+const TGC={ok:'#0B8137',slow:'#F2A600',risk:'#E40613'},TGN={ok:'Pass ≥ timegone',slow:'Active ≥ timegone, Pass chậm',risk:'Active chậm hơn timegone'};
+const tgOf=s=>s.ended?1:(s.tPct!=null&&s.t1?s.tPct:null);
+function tgK(s,n,sold,ok,track){const T=tgOf(s);if(T==null||!n)return 'ok';const P=(s.type==='Display'&&!s.src?track:ok)/n,A=sold/n;return P>=T?'ok':A>=T?'slow':'risk';}
+function tgBar(s,g,w,h){h=h||12;const sc=v=>g.n?v/g.n*w:0,T=tgOf(s),k=tgK(s,g.n,g.sold,g.ok,g.track),y=(20-h)/2;
+ return `<rect x="0" y="${y}" width="${w}" height="${h}" rx="3" fill="${FUNC[0]}"/>${g.sold?`<rect x="0" y="${y}" width="${sc(g.sold)}" height="${h}" rx="3" fill="${FUNC[1]}"/>`:''}${g.ok?`<rect x="0" y="${y}" width="${sc(g.ok)}" height="${h}" rx="3" fill="${TGC[k]}"/>`:''}
+  ${[g.sold,g.ok].filter(v=>v>0&&v<g.n).map(v=>`<rect x="${sc(v)}" y="${y}" width="2" height="${h}" fill="#fff"/>`).join('')}${T!=null?`<rect x="${Math.min(w-2,Math.max(0,T*w-1))}" y="1" width="2" height="18" fill="#1F2A24"/>`:''}`;}
 function funnel(s,g){const w=FW;const sc=v=>g.n?v/g.n*w:0;const LB=Object.assign({n:'Outlet tham gia',sold:'Active',est:'Estimate',act:'Actual',pass:'Pass'},s.lab||{});
- const t=tip(`<b>${esc(s.name)}</b><div>${esc(LB.n)} ${vn(g.n)}</div><div>${esc(LB.sold)} ${vn(g.sold)} · ${pct(g.n?g.sold/g.n:0)}</div><div>${esc(LB.est)} ${vn(g.nE)} · ${esc(qty(g.est,s.unit))}</div><div>${esc(LB.act)} ${vn(g.nA)} · ${esc(qty(g.sys,s.unit))}</div><div>${esc(LB.pass)} ${vn(g.ok)} · ${pct(g.n?g.ok/g.n:0)} · ${esc(qty(g.pay,s.unit))}</div>${s.type==='Display'&&!s.src?`<div class="mute">Đúng tiến độ ảnh ${vn(g.track)}</div>`:''}`);
- return `<svg width="${w}" height="20" data-tt="${t}"><rect x="0" y="4" width="${w}" height="12" rx="3" fill="${FUNC[0]}"/>${g.sold?`<rect x="0" y="4" width="${sc(g.sold)}" height="12" rx="3" fill="${FUNC[1]}"/>`:''}${g.ok?`<rect x="0" y="4" width="${sc(g.ok)}" height="12" rx="3" fill="${FUNC[2]}"/>`:''}
-  ${[g.sold,g.ok].filter(v=>v>0&&v<g.n).map(v=>`<rect x="${sc(v)}" y="4" width="2" height="12" fill="#fff"/>`).join('')}</svg>`;}
+ const t=tip(`<b>${esc(s.name)}</b><div>${esc(LB.n)} ${vn(g.n)}</div><div>${esc(LB.sold)} ${vn(g.sold)} · ${pct(g.n?g.sold/g.n:0)}</div><div>${esc(LB.est)} ${vn(g.nE)} · ${esc(qty(g.est,s.unit))}</div><div>${esc(LB.act)} ${vn(g.nA)} · ${esc(qty(g.sys,s.unit))}</div><div>${esc(LB.pass)} ${vn(g.ok)} · ${pct(g.n?g.ok/g.n:0)} · ${esc(qty(g.pay,s.unit))}</div>${s.type==='Display'&&!s.src?`<div class="mute">Đúng tiến độ ảnh ${vn(g.track)}</div>`:''}${tgOf(s)!=null?`<div>Timegone ${pct(tgOf(s))} · <b style="color:${TGC[tgK(s,g.n,g.sold,g.ok,g.track)]}">${TGN[tgK(s,g.n,g.sold,g.ok,g.track)]}</b></div>`:'<div class="mute">Chưa có ngày kết thúc, chưa tính timegone</div>'}`);
+ return `<svg width="${w}" height="20" data-tt="${t}">${tgBar(s,g,w)}</svg>`;}
 const AX0=L.reduce((a,s)=>s.t0&&(!a||s.t0<a)?s.t0:a,null),AX1=L.reduce((a,s)=>s.t1&&(!a||s.t1>a)?s.t1:a,null);
 const GC={ok:'#0B8137',slow:'#F2A600',risk:'#E40613',done:'#D5DCD8',grey:'#AEB8B2',run:'#0A84CF'};
 function gantt(s,g){const w=FW;if(s.src&&s.t0&&!s.t1)return `<span class="mute">từ ${ddmm(s.t0)} · chưa có ngày kết thúc</span>`;if(!AX0||!AX1||!s.t0||!s.t1)return '<span class="red">Chưa đọc được timing</span>';const a=Date.parse(AX0),b=Date.parse(AX1)+864e5;const x=d=>(Date.parse(d)-a)/(b-a)*w;const day=w/((b-a)/864e5);
@@ -279,7 +286,7 @@ function gantt(s,g){const w=FW;if(s.src&&s.t0&&!s.t1)return `<span class="mute">
  return `<svg width="${w}" height="20" data-tt="${t}"><rect x="0" y="9" width="${w}" height="2" fill="#EDF1EE"/><rect x="${x(s.t0)}" y="4" width="${Math.max(2,x(s.t1)+day-x(s.t0))}" height="12" rx="3" fill="${GC[g.st]}"/>
   ${ASOF?`<rect x="${x(ASOF)+day-0.75}" y="0" width="1.5" height="20" fill="#0A84CF"/>`:''}</svg>`;}
 function tree(rows,list){const nd=ndList();
- const head=F.view==='fun'?`<div class="legend"><span class="lk"><i class="sw" style="background:${FUNC[0]};border:1px solid var(--line)"></i>Outlet tham gia</span><span class="lk"><i class="sw" style="background:${FUNC[1]}"></i>Active</span><span class="lk"><i class="sw" style="background:${FUNC[2]}"></i>Pass</span></div>`
+ const head=F.view==='fun'?`<div class="legend"><span class="lk"><i class="sw" style="background:${FUNC[0]};border:1px solid var(--line)"></i>Outlet tham gia</span><span class="lk"><i class="sw" style="background:${FUNC[1]}"></i>Active</span><span class="lk"><i class="sw" style="width:2px;height:14px;background:#1F2A24"></i>Timegone</span><span class="lk">Pass:</span><span class="lk"><i class="sw" style="background:${TGC.ok}"></i>≥ timegone</span><span class="lk"><i class="sw" style="background:${TGC.slow}"></i>Active ≥ timegone</span><span class="lk"><i class="sw" style="background:${TGC.risk}"></i>Active &lt; timegone</span></div>`
   :`<div class="legend"><span class="lk"><i class="sw" style="width:2px;height:12px;background:var(--blue)"></i>ngày số liệu ${ddmm(ASOF)}</span><span>${AX0?ddmm(AX0)+' → '+ddmm(AX1):''}</span><span class="lk"><i class="sw" style="background:#0B8137"></i>đúng tiến độ</span><span class="lk"><i class="sw" style="background:#F2A600"></i>chậm</span><span class="lk"><i class="sw" style="background:#E40613"></i>nguy cơ</span></div>`;
  let h=`<div class="hrow">${head}<div class="seg"><button type="button" class="${F.view==='fun'?'on':''}" data-h="${act(()=>{F.view='fun';render();})}">Phễu</button><button type="button" class="${F.view==='gantt'?'on':''}" data-h="${act(()=>{F.view='gantt';render();})}">Lịch</button></div></div>
   <div class="hd"><span>Scheme</span><span>${F.view==='fun'?'':'Thời gian'}</span><span style="text-align:right">Pass / Outlet tham gia</span><span style="text-align:right">Pass</span></div><div class="tb">`;
@@ -354,13 +361,14 @@ function breakdown(host,s,g){if(!host)return;
  const key=PV.by==='ss'?(r=>r.ss||'Chưa gắn SS'):(r=>r.sr||'Chưa gắn SR');const M=new Map();
  R0.forEach(r=>{const k=key(r);if(!M.has(k))M.set(k,{nm:k,ss:r.ss||'Chưa gắn SS',rows:[]});M.get(k).rows.push(r);});
  const G=[...M.values()].map(x=>{const R=x.rows;const est=R.reduce((a,r)=>a+(r.est||0),0),sys=R.reduce((a,r)=>a+(r.o.sys||0),0),pay=R.reduce((a,r)=>a+(r.pay||0),0);
-  return Object.assign(x,{n:R.length,sold:R.filter(r=>r.sold).length,ok:R.filter(r=>r.met).length,est,sys,pay,pa:est?sys/est:null});}).sort((a,b)=>b.n-a.n||a.nm.localeCompare(b.nm,'vi'));
+  return Object.assign(x,{n:R.length,sold:R.filter(r=>r.sold).length,ok:R.filter(r=>r.met).length,track:R.filter(r=>r.track).length,est,sys,pay,pa:est?sys/est:null});}).map(x=>Object.assign(x,{tg:tgK(s,x.n,x.sold,x.ok,x.track),tgr:['risk','slow','ok'].indexOf(tgK(s,x.n,x.sold,x.ok,x.track))})).sort((a,b)=>b.n-a.n||a.nm.localeCompare(b.nm,'vi'));
  const L1=(t,R,txt)=>`<span class="link" data-h="${act(()=>openList(s.name+' · '+t,R))}">${txt}</span>`;
  const cols=[
   {k:'nm',l:PV.by==='ss'?'SS':'SR',h:r=>PV.by==='ss'?`<span class="link" title="Xem SR của ${esc(r.nm)}" data-h="${act(()=>{PV.by='sr';PV.ss=r.nm;drawPanel();})}">${esc(r.nm)} ›</span>`:esc(r.nm),sub:PV.by==='sr'&&!PV.ss?(r=>r.ss):null},
   {k:'n',l:'Tham gia',num:1,h:r=>L1(r.nm+' · outlet tham gia',r.rows,vn(r.n))},
   {k:'sold',l:'Active',num:1,h:r=>L1(r.nm+' · Active',r.rows.filter(x=>x.sold),vn(r.sold))+` <span class="mute">${pct(r.n?r.sold/r.n:0)}</span>`},
-  {k:'ok',l:'Pass',num:1,h:r=>L1(r.nm+' · Pass',r.rows.filter(x=>x.met),vn(r.ok))+` <span class="mute">${pct(r.n?r.ok/r.n:0)}</span>`},
+  {k:'ok',l:'Pass',num:1,h:r=>L1(r.nm+' · Pass',r.rows.filter(x=>x.met),vn(r.ok))+` <b style="color:${TGC[r.tg]}">${pct(r.n?r.ok/r.n:0)}</b>`},
+  {k:'tgr',l:tgOf(s)!=null?'So timegone '+pct(tgOf(s)):'Tiến độ',h:r=>`<svg width="80" height="20" style="vertical-align:middle" data-tt="${tip(`<b>${esc(r.nm)}</b><div>Active ${pct(r.n?r.sold/r.n:0)} · Pass ${pct(r.n?r.ok/r.n:0)}</div>${tgOf(s)!=null?`<div>Timegone ${pct(tgOf(s))} · <b style="color:${TGC[r.tg]}">${TGN[r.tg]}</b></div>`:''}`)}">${tgBar(s,r,80,10)}</svg>`},
   {k:'pa',l:'Actual/Est.',num:1,h:r=>r.pa==null?'<span class="mute">–</span>':`<span title="${esc(qty(r.sys,s.unit))} / ${esc(qty(r.est,s.unit))}">${pct(r.pa)}</span>`}];
  if(!cols[0].sub)delete cols[0].sub;
  table(host,cols,G,{name:s.code+' theo '+(PV.by==='ss'?'SS':'SR'),xcols:[{l:PV.by==='ss'?'SS':'SR',k:'nm'},...(PV.by==='sr'?[{l:'SS',k:'ss'}]:[]),{l:'Outlet tham gia',k:'n'},{l:'Active',k:'sold'},{l:'Pass',k:'ok'},{l:'Estimate',k:'est'},{l:'Actual',k:'sys'},{l:'Giá trị Pass',k:'pay'},{l:'Đơn vị',x:()=>s.unit}]});}
