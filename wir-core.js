@@ -306,7 +306,7 @@ const SRC_META={
   note:'Chưa có ảnh tuần 1 và tuần 3 nên chưa xét điều kiện thưởng 100.000 đ/hộ. Chưa có danh sách đăng ký: chỉ đếm outlet đã có đơn trên app.'},
  P4G:{src:'p4g',fixType:'Sell-in',fixA:'A3',unit:'outlet',t0:'2026-10-01',t1:'2026-12-31',sheet:'Outlets',timingText:'Q4/2026 (01/10–31/12/2026)',
   kind:'P4G/TPO theo plan HTT Rural: so danh sách plan (TPO cần ký RS, Non-TPO cần ký SE) với file Tracking Tie-up',
-  lab:{n:'Outlet trong plan',sold:'Có HĐ còn hiệu lực',est:'Plan',act:'Có HĐ còn hiệu lực',pass:'Đúng loại HĐ'},note:''}};
+  lab:{n:'Outlet trong plan',sold:'Có HĐ còn hiệu lực',est:'Plan',act:'Có HĐ còn hiệu lực',pass:'Đã ký HĐ'},note:''}};
 const SRC_NAMES={HD:'Home Delivery · 1 két/thùng Bivina tặng túi đá 10k',INHOME:'In-home Visibility · Display tại gia Bivina 5 két',P4G:'P4G/TPO so với plan HTT Rural'};
 const isBanquetApp=sheets=>{const r=sheets.find(s=>s.name==='Raw');return !!(r&&table(r.rows,['Outlet ID','Status','SL 1','POS 1','SL POS 1']));};
 /* sheets: [{name,rows}] · OM: data.outlet_map {oid:[S,SS,SR]} → {asOf, rawMax, schemes, errors} */
@@ -376,10 +376,11 @@ function fromP4G(sheets,plan,fileName,asOf){const errors=[],schemes=[];
    if(val.length){k=val[val.length-1];st=k.typ===p.need?'Đã ký đúng loại':'Ký khác loại';}
    else if(c.length){k=c[c.length-1];st=k.t1&&k.t1<asOf?'HĐ hết hạn':'HĐ chưa bắt đầu';}else st='Chưa có HĐ';
    const ok=st==='Đã ký đúng loại'||st==='Ký khác loại',good=st==='Đã ký đúng loại';
-   const miss=good?'–':st==='Ký khác loại'?'cần ký lại '+p.need+' (đang '+k.typ+')':'cần ký '+p.need;
+   /* 14/12 anh Thịnh: P4G là đã ký hay chưa, có HĐ còn hiệu lực (loại nào cũng được) là Pass; khác loại chỉ ghi chú */
+   const miss=ok?(good?'–':'ký '+k.typ+', plan ghi '+p.need):'cần ký '+p.need;
    let note='Plan '+(p.need==='RS'?'TPO (RS)':'Non-TPO (SE)');
    if(k&&k.ct)note+=` · HĐ ${k.ct} ${k.typ} ${dmyS(k.t0)}–${dmyS(k.t1)}`+(k.money?` · ${vnI(k.money)} đ`:'');
-   return {oid:p.oid,name:p.name,dist:'',eQ:1,eG:1,aQ:ok?1:0,aG:ok?1:0,met:good,pay:good?1:0,st,miss,note,ph:[]};});
+   return {oid:p.oid,name:p.name,dist:'',eQ:1,eG:1,aQ:ok?1:0,aG:ok?1:0,met:ok,pay:ok?1:0,st,miss,note,ph:[]};});
   schemes.push(Object.assign({},SRC_META.P4G,{code:'P4G-'+S,S,file:fileName,asOf,errors:[],outlets:outs,
    objective:`Plan: file MKD "Danh sách outlets - Rural (HTT)" (${outs.length} outlet ${S}). Hợp đồng: Tracking Tie-up ngày ${dmyS(asOf)}, xét HĐ còn hiệu lực tại ${dmyS(asOf)}.`}));});
  return {schemes,errors};}
