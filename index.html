@@ -8,16 +8,17 @@
 function set(){var touch=matchMedia('(pointer:coarse)').matches||('ontouchstart' in window);
 var land=matchMedia('(orientation:landscape)').matches;var sw=Math.min(screen.width,screen.height);
 var desk=touch&&(land||sw>=500);
+if(window.WIRWIDE)desk=touch;
 var c=desk?'width='+DW+',user-scalable=yes,maximum-scale=5':'width=device-width,initial-scale=1';
 if(m.getAttribute('content')!==c)m.setAttribute('content',c);}
-set();try{matchMedia('(orientation:landscape)').addEventListener('change',set)}catch(e){}window.addEventListener('orientationchange',function(){setTimeout(set,50)});})();
+window.WIRVP=set;set();try{matchMedia('(orientation:landscape)').addEventListener('change',set)}catch(e){}window.addEventListener('orientationchange',function(){setTimeout(set,50)});})();
 </script>
 <meta name="robots" content="noindex,nofollow">
 <title>Winning in Rural · S27</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#F2F5F3;font-family:Inter,"Noto Sans",system-ui,sans-serif}
+body{margin:0;background:#fff;font-family:Inter,"Noto Sans",system-ui,sans-serif}
 #gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
 #gate form{width:100%;max-width:380px;background:#fff;border-radius:18px;padding:32px 28px;box-shadow:0 12px 32px rgba(11,74,40,.12);border-top:6px solid #0B8137}
 #gate h1{margin:0 0 4px;font-size:24px;color:#0B4A28}
@@ -29,6 +30,8 @@ body{margin:0;background:#F2F5F3;font-family:Inter,"Noto Sans",system-ui,sans-se
 #gate .err{color:#B42318;font-size:14px;min-height:20px;margin:10px 0 0}
 #gate label{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px;color:#4F5E55}
 #gate label input{width:auto}
+#perf{position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff}
+#newbtn{position:fixed;right:190px;bottom:14px;z-index:9999;font:inherit;font-size:13px;font-weight:600;color:#fff;background:#0B8137;border:0;border-radius:999px;padding:7px 14px;cursor:pointer}
 #lockbtn{position:fixed;right:14px;bottom:14px;z-index:9999;font:inherit;font-size:13px;font-weight:600;color:#0B4A28;background:#E8F4EC;border:1px solid #CFE3D6;border-radius:999px;padding:6px 14px;cursor:pointer}
 .pp{font-family:Inter,"Noto Sans",sans-serif!important}
 </style></head>
@@ -116,12 +119,35 @@ async function open(){
   REMOTE_REV=rr0;
   await boot(B,local);
 }
+/* 22/12: form mới (tab Performance, chỉ Winning in Rural) = perf.bin, một trang HTML đầy đủ, chạy trong iframe.
+   perf.bin = [2 byte độ dài][khoá AES bọc RSA-OAEP][12 byte IV][AES-GCM(gzip(html))]; khoá riêng RSA nằm ở perf.key, mã hoá bằng khoá dữ liệu của web.
+   Bản cũ (tracking, Issues, 3 nút Input) vẫn mở được bằng nút "Bản cũ". */
+const VW='wir_view';
+async function loadPerf(){
+  const [pk,pb]=await Promise.all([getBin('perf.key'),getBin('perf.bin')]);
+  let der;try{der=await dec(pk);}catch(e){throw new Error('pw');}
+  const rsa=await crypto.subtle.importKey('pkcs8',der,{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);
+  const u=new Uint8Array(pb),n=u[0]*256+u[1];
+  const k=await crypto.subtle.importKey('raw',await crypto.subtle.decrypt({name:'RSA-OAEP'},rsa,u.subarray(2,2+n)),{name:'AES-GCM'},false,['decrypt']);
+  const gz=await crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(2+n,14+n)},k,u.subarray(14+n));
+  return new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+}
+function setView(v){try{if(v)sessionStorage.setItem(VW,v);else sessionStorage.removeItem(VW);}catch(e){}location.reload();}
+async function enter(){
+  let v='';try{v=sessionStorage.getItem(VW)||'';}catch(e){}
+  if(v==='old'){await open();const b=document.createElement('button');b.id='newbtn';b.textContent='← Performance 21/12';b.onclick=()=>setView('');document.body.appendChild(b);return;}
+  const html=await loadPerf();
+  BOOTED=true;window.WIRWIDE=true;if(window.WIRVP)window.WIRVP();
+  window.WIRVIEW={user:sGet('wir_u')||'',old:()=>setView('old'),out:async()=>{sClear();try{sessionStorage.removeItem(VW);await idb('del','local');}catch(e){}location.reload();}};
+  document.getElementById('gate').remove();
+  const f=document.createElement('iframe');f.id='perf';f.title='Winning in Rural · Performance';f.srcdoc=html;document.body.appendChild(f);
+}
 let REMOTE_REV=0,BUSY=null,BOOTED=false;
 const LOCALF={};
 async function tryKept(){
   const raw=sGet(SK);
   if(!raw)return false;
-  BUSY=1;try{KEY=await crypto.subtle.importKey('raw',b64(raw),{name:'AES-GCM'},true,['encrypt','decrypt']);await open();return true;}
+  BUSY=1;try{KEY=await crypto.subtle.importKey('raw',b64(raw),{name:'AES-GCM'},true,['encrypt','decrypt']);await enter();return true;}
   catch(e){if(BOOTED)return true;if(e&&e.message==='pw')sClear();KEY=null;return false;}finally{BUSY=null;}
 }
 const f=document.querySelector('#gate form'),err=document.getElementById('err'),go=document.getElementById('go');
@@ -133,7 +159,7 @@ f.onsubmit=async ev=>{ev.preventDefault();if(BOOTED)return;if(BUSY){err.textCont
     try{const us=document.getElementById('us').value.trim().toLowerCase(),te=new TextEncoder();const bk=await crypto.subtle.importKey('raw',te.encode(us+'\n'+document.getElementById('pw').value),'PBKDF2',false,['deriveBits']);
      const rb=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:te.encode('wir-relay-v1|'+us),iterations:200000,hash:'SHA-256'},bk,256));sPut('wir_rp',Array.from(rb,b=>b.toString(16).padStart(2,'0')).join(''),keep);}catch(e){}
     try{sPut(SK,u8b64(new Uint8Array(await crypto.subtle.exportKey('raw',KEY))),keep);}catch(e){}
-    await open();
+    await enter();
   }catch(e){console.error(e);if(BOOTED){BUSY=null;return;}KEY=null;sClear();BUSY=null;err.textContent=e.message==='pw'?'Sai tài khoản hoặc mật khẩu.':'Không tải được dữ liệu, thử lại.';go.disabled=false;go.textContent='Mở khoá';}
 };
 tryKept();
